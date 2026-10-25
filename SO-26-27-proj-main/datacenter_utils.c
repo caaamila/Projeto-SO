@@ -326,10 +326,7 @@ int spawn_all_vms( Reservation *res, DataCenter *dc) {
 			break;
 		}
 	
-		
- 
-		// TODO: Implement fork code. Set VM PID and update VM state to running.
- 
+
 	}
  
 	return 0;
