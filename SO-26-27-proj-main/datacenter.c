@@ -13,8 +13,9 @@ void datacenter_init(DataCenter *dc) {
   dc->num_reservations = 0;
   dc->configured = 0;
   dc->cores_maquina=0;
+  // prepara os locks para serem usados mas estao destrancados
   pthread_rwlock_init(&dc->types_lock, NULL);
-  pthread_mutex_init(&dc->res_lock, NULL);
+  pthread_mutex_init(&dc->res_lock, NULL); // protege para que nao seja feito free de uma reserva duas vezes
   pthread_mutex_init(&dc->reap_lock, NULL);
 }
 
@@ -83,10 +84,10 @@ int datacenter_define_VM(DataCenter *dc, VMType *type){
     return 1;
   }
 
-  pthread_rwlock_wrlock(&dc->types_lock);
+  pthread_rwlock_wrlock(&dc->types_lock); ///esta em modo write pq tho? oq estamos a escrever?
  
   if(VMType_exists(dc, type->id) != NULL){
-    pthread_rwlock_unlock(&dc->types_lock);
+    pthread_rwlock_unlock(&dc->types_lock); ///tem q se fazer unlock antes de returns
     fprintf(stderr, "VM type with id %s already exists.\n", type->id);
     return 1;
   }
@@ -97,7 +98,7 @@ int datacenter_define_VM(DataCenter *dc, VMType *type){
     return 1;
   }
  
-  dc->vm_types[dc->num_vm_types++] = *type;
+  dc->vm_types[dc->num_vm_types++] = *type; //tem q se meter lock nesta parte para duas threads nao duplicar um tipo de vm
  
   pthread_rwlock_unlock(&dc->types_lock);
   return 0;
@@ -108,7 +109,8 @@ int datacenter_reserve(DataCenter *dc, Reservation *reservation) {
     fprintf(stderr, "Data Center needs to be configured!\n");
     return 1;
   }
- 
+
+ ////////////////// novo
   /* Basic checks that do not need locks, done before indexing servers. */
   for (size_t i = 0; i < reservation->items_count; i++) {
     size_t sid = reservation->items[i].server_id;
@@ -120,17 +122,17 @@ int datacenter_reserve(DataCenter *dc, Reservation *reservation) {
  
   /* Which servers does this reservation touch? */
   int used[dc->num_servers];
-  memset(used, 0, sizeof(used));
+  memset(used, 0, sizeof(used)); ///poe todas as posiçoes do array com bytes 0
   for (size_t i = 0; i < reservation->items_count; i++)
-    used[reservation->items[i].server_id - 1] = 1;
+    used[reservation->items[i].server_id - 1] = 1; /// id dos servidores começa em 1 mas os arrays começam em 0
  
-  pthread_rwlock_rdlock(&dc->types_lock);
+  pthread_rwlock_rdlock(&dc->types_lock); // esta em modo read
  
   /* Lock only the involved servers, in ascending order (avoids deadlock). */
   for (size_t s = 0; s < dc->num_servers; s++)
     if (used[s]) pthread_mutex_lock(&dc->servers[s].lock);
  
-  pthread_mutex_lock(&dc->res_lock);
+  pthread_mutex_lock(&dc->res_lock); //// sem este lock podia se ler o mesmo dc->num_reservations e associar ao mesmo tempo a uma reservation e depois perdia se uma delas
  
   int ret = 1;
   if (reservation_validate(dc, reservation) == 0) {
@@ -187,6 +189,7 @@ int datacenter_list(DataCenter *dc) {
   for (size_t i = 0; i < dc->num_servers; i++)
     pthread_mutex_lock(&dc->servers[i].lock);
   pthread_mutex_lock(&dc->res_lock);
+ ////////////////////////
  
   printf("=================================== DATA CENTER STATUS ===================================\n");
   printf("\n[ PHYSICAL SERVERS ] (%zu total)\n", dc->num_servers);
@@ -278,12 +281,13 @@ int datacenter_list(DataCenter *dc) {
  
   printf("================================================================--------------------------\n\n");
  
+ ////////////////// novo 
   pthread_mutex_unlock(&dc->res_lock);
   for (size_t i = dc->num_servers; i-- > 0; )
     pthread_mutex_unlock(&dc->servers[i].lock);
   pthread_rwlock_unlock(&dc->types_lock);
   return 0;
-}
+} 
 
 void datacenter_wait(DataCenter *dc, unsigned int delay_ms) {
   unsigned int elapsed = 0;

@@ -236,7 +236,7 @@ void reservation_destroy(DataCenter *dc, Reservation *reservation) {
 	dc->num_reservations--;
 }
 
-
+/////////////// novo
 void spawn_vm_child(VM *vm, Reservation *reservation, DataCenter *dc) {
  
 	// coloca se esta parte aqui para o pai nao estar ocupado a fazer a copia
@@ -326,7 +326,6 @@ int spawn_all_vms( Reservation *res, DataCenter *dc) {
 			break;
 		}
 	
-
 	}
  
 	return 0;
@@ -339,6 +338,7 @@ void wait_for_all_vms(Reservation *res) {
 		res->vms[i]->state = VM_STATE_TERMINATED;
 	}
 }
+////////////////////////
 
 const char *vm_state_to_string(VMState state) {
     switch (state) {
@@ -358,6 +358,7 @@ const char *res_state_to_string(ReservationState state) {
     }
 }
 
+//////////////////// novo
 void datacenter_reap_finished_vms(DataCenter *dc) {
 	pthread_mutex_lock(&dc->reap_lock);
  
@@ -373,7 +374,7 @@ void datacenter_reap_finished_vms(DataCenter *dc) {
 			if (vm->state != VM_STATE_RUNNING)
 				continue;
 			int status;
-			if (waitpid(vm->pid, &status, WNOHANG) > 0) {
+			if (waitpid(vm->pid, &status, WNOHANG) > 0) { // WNOHANG verifica se um filho terminou, se >0 significa q o filho terminou e vai ser recolhido (reaped)
 				vm->state = VM_STATE_TERMINATED;
 				if (nfinished < sizeof(finished) / sizeof(finished[0]))
 					finished[nfinished++] = vm;
@@ -391,8 +392,7 @@ void datacenter_reap_finished_vms(DataCenter *dc) {
 		resources_add(&server->available, vm->type->required);
 		for (size_t h = 0; h < server->num_hosted_vms; h++) {
 			if (server->hosted_vms[h] == vm) {
-				memmove(&server->hosted_vms[h], &server->hosted_vms[h + 1],
-				        (server->num_hosted_vms - h - 1) * sizeof(VM *));
+				memmove(&server->hosted_vms[h], &server->hosted_vms[h + 1], (server->num_hosted_vms - h - 1) * sizeof(VM *));
 				server->num_hosted_vms--;
 				break;
 			}
@@ -404,6 +404,7 @@ void datacenter_reap_finished_vms(DataCenter *dc) {
 	pthread_mutex_lock(&dc->res_lock);
 	for (size_t i = 0; i < dc->num_reservations; ) {
 		Reservation *res = &dc->reservations[i];
+		
 		int all_terminated = (res->num_vms > 0 && res->state == RES_STATE_RUNNING);
 		for (size_t j = 0; all_terminated && j < res->num_vms; j++)
 			if (res->vms[j]->state != VM_STATE_TERMINATED)

@@ -27,6 +27,7 @@ static int filtro(const struct dirent *e) {
     return ponto != NULL && strcmp(ponto, ".conf") == 0;
 }
 
+////////////////////////////////novo
 typedef struct { 
 	DataCenter *dc; 
 	struct dirent **files; 
@@ -59,7 +60,7 @@ static void *worker(void *arg) {
   }
   return NULL;
 }
-
+////////////////////////////////
 
 static int process_file(DataCenter *dc, const char *path) {
 	int fd = open(path, O_RDONLY);
@@ -134,6 +135,7 @@ static int process_file(DataCenter *dc, const char *path) {
 					break;
 
 				case CMD_WAIT:
+				///comando E
 					unsigned int delay;
 
 					if(parse_wait(fd, &delay) != 0){
@@ -229,6 +231,7 @@ int main(int argc, char **argv){
 		return 1;
 	}
 	
+////////////////// novo	
 	Work w = { .dc = &dc, .files = lista, .n = n, .next = 0, .dir = argv[6] };
 	pthread_mutex_init(&w.m, NULL);
 
@@ -262,4 +265,6 @@ int main(int argc, char **argv){
  
 	datacenter_destroy(&dc);
 	return 0;
+
+//////////////////////////	
 }

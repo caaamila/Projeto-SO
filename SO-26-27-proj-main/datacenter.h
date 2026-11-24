@@ -60,10 +60,10 @@ typedef struct ReservationPair {
 typedef struct Reservation {
 	char id[MAX_STRING_SIZE];                       // id of reservation.
 
-	ReservationItem items[MAX_RESERVATIONS_ITEMS];  // List of reservations items 
-    size_t items_count;
+	ReservationItem items[MAX_RESERVATIONS_ITEMS];  // List of reservations items , cada inidice tem uma struct reservationItem
+    size_t items_count; /// numero de structs
 
-	VM *vms[MAX_RESERVATION_VMS];                   // List of VMs in this reservation.
+	VM *vms[MAX_RESERVATION_VMS];                   // List of VMs in this reservation. por cada quantidade de uma certa vm fica tipo [res_maria1, resmaria2,resmaria3,resjoao4]
 	size_t num_vms;                                 // Number of VMs in this reservation.
 	ReservationState state;                         // State of the reservation.
 } Reservation;
@@ -75,7 +75,7 @@ typedef struct DataCenter {
 	VMType vm_types[MAX_VM_TYPES];
     size_t num_vm_types;
  
-	Reservation reservations[MAX_RESERVATIONS];
+	Reservation reservations[MAX_RESERVATIONS]; // [res_maria , res_joao] nao conta quantas VMs a maria e o joao reservaram
     size_t num_reservations;
  
 	int configured;		      // Whether the datacenter is configured or not.
