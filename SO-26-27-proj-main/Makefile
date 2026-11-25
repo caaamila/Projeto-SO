@@ -10,6 +10,7 @@ ifneq ($(shell uname -s),Darwin) # if not MacOS
 endif
 
 all: cloudIST
+	$(MAKE) -C client
 
 cloudIST: main.c constants.h parser.o datacenter.o datacenter_utils.o resources.o filesystem.o
 	$(CC) $(CFLAGS) $(SLEEP) -o cloudIST main.c parser.o datacenter.o datacenter_utils.o resources.o filesystem.o -lm
@@ -21,7 +22,8 @@ run: cloudIST
 	@./cloudIST
 
 clean:
-	rm -f *.o cloudIST
+	rm -f *.o cloudIST client
+	$(MAKE) -C client clean
 
 format:
 	@which clang-format >/dev/null 2>&1 || echo "Please install clang-format to run this command"

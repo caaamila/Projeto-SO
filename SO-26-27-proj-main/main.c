@@ -7,6 +7,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <errno.h>
 #include <sys/types.h>
 #include <string.h>
 //o scandir faz malloc ent temos q fazer free
@@ -22,11 +23,6 @@
 //               char           d_name[256]; /* Null-terminated filename */
 //  };
 
-static int filtro(const struct dirent *e) {
-    const char *ponto = strrchr(e->d_name, '.');
-    return ponto != NULL && strcmp(ponto, ".conf") == 0;
-}
-
 ////////////////////////////////novo
 typedef struct { 
 	DataCenter *dc; 
@@ -36,8 +32,6 @@ typedef struct {
     const char *dir; 
 	pthread_mutex_t m; 
 } Work;
-
-static int process_file(DataCenter *dc, const char *path);
 
 static void *worker(void *arg) {
   Work *w = arg;
@@ -62,153 +56,58 @@ static void *worker(void *arg) {
 }
 ////////////////////////////////
 
-static int process_file(DataCenter *dc, const char *path) {
-	int fd = open(path, O_RDONLY);
-	if (fd == -1) {
-		perror("Erro ao abrir");
-		return 1;
-	}
-	int fim = 0;
-	while(!fim){
-			switch (get_next_command(fd)){
-				case CMD_DEFINE: {
-					VMType vmtype;
-
-					if (parse_define(fd, &vmtype) != 0) {
-						fprintf(stderr, "Invalid define command. See H (help) for usage.\n");
-						continue;
-					}
-
-					if(datacenter_define_VM(dc, &vmtype) != 0){
-						fprintf(stderr, "Failed to define VM.\n");
-						continue;
-					}
-
-					printf("VM successfully defined!\n");
-
-					break;
-				}
-				// comando R
-				case CMD_RESERVE: {
-					Reservation reservation = {0};
-
-					size_t num_items = parse_reserve(fd, &reservation, MAX_RESERVATIONS_ITEMS);
-
-					if (num_items == 0) {
-						fprintf(stderr, "Invalid reserve command. See H (help) for usage.\n");
-						continue;
-					}
-
-					if (datacenter_reserve(dc, &reservation) != 0) {
-						fprintf(stderr, "Failed to reserve VMs.\n");
-						continue;
-					}
-
-					printf("Reservation made successfully!\n");
-
-					break;
-				}
-				// comando A
-				case CMD_EXECUTE:
-					char id[MAX_STRING_SIZE];
-
-					if(parse_execute(fd, id) != 0){
-						fprintf(stderr, "Invalid execute command. See H (help) for usage.\n");
-						continue;
-					}
-
-					if (datacenter_execute(dc, id) != 0) {
-						fprintf(stderr, "Failed to execute reservation.\n");
-						continue;
-					}
-
-					printf("Finished reservation execution!\n");
-
-					break;
-
-				case CMD_LIST:
-					if (datacenter_list(dc) != 0) {
-						fprintf(stderr, "Failed to list VMs.\n");
-						continue;
-					}
-
-					break;
-
-				case CMD_WAIT:
-				///comando E
-					unsigned int delay;
-
-					if(parse_wait(fd, &delay) != 0){
-						fprintf(stderr, "Invalid wait command. See H (help) for usage.\n");
-						continue;
-					}
-
-					datacenter_wait(dc, delay);
-					break;
-
-				case CMD_INVALID:
-					fprintf(stderr, "Invalid Command. See H (help) for usage.\n");
-					break;
-
-				case CMD_HELP:
-					printf(
-						"Spaces between arguments are allowed, but not after command end.\n"
-						"Available commands:\n"
-						" D <VM_TYPE_ID> <INPUT_FOLDER> <EXECUTABLE_PATH> <RAM_NEEDED> <DISK_NEEDED> <VCPU_NEEDED_COUNT>\n"
-						" R <RESERVATION_ID> [<VM_TYPE_ID> <COUNT> <SERVER_ID>]+\n"
-						" A <RESERVATION_ID>\n"
-						" L\n"
-						" E <DELAY_MS>\n"
-						" H\n"
-					);
-					break;
-
-				case CMD_EMPTY:
-					break;
-
-				case EOC:
-					fim=1;
-					break;
-			}
-		}
-	close(fd);
-   	return 0;
-   }
-
-   
 int main(int argc, char **argv){
 	DataCenter dc;
 	datacenter_init(&dc);
 
 	if (argc != 8) {
-		fprintf(stderr, "Usage: %s <servers> <ram> <disk> <cpus> <cores-da-maquina-local-seleccionados-para-o-CloudIST> <input_dir> <MAX_THREADS>\n", argv[0]);
+		fprintf(stderr, "Usage: %s <servers> <ram> <disk> <cpus> <cores-da-maquina-local> <max_clients> <register_pipe_path>\n", argv[0]);
 		return 1;
 	}
 
 	size_t servers;
 	size_t ram;
 	size_t disk;
-	size_t max_threads;
+	size_t max_clients;
 	double cpu;
 	double cores;
-	char dir[MAX_PATH_SIZE];
+	char register_pipe_path[FILENAME_MAX];
 	
 	if (parse_size_t_arg(argv[1], &servers) != 0 ||
 	    parse_size_t_arg(argv[2], &ram) != 0 ||
 	    parse_size_t_arg(argv[3], &disk) != 0 ||
 	    parse_double_arg(argv[4], &cpu) != 0 ||
 	    parse_double_arg(argv[5], &cores) != 0 ||
-	    parse_size_t_arg(argv[7], &max_threads) != 0 || max_threads == 0) {
+	    parse_size_t_arg(argv[6], &max_clients) != 0 || max_clients == 0) {
 		fprintf(stderr, "Invalid command line arguments.\n");
 		return 1;
 	}
 
-	if(strlen(argv[6])>=MAX_PATH_SIZE){
-		printf("Nome da diretoria demasiado longo");
+	if(strlen(argv[7])>=FILENAME_MAX){
+		printf("Nome do ficheiro demasiado longo");
 		return 1;
 	}
 
-	strcpy(dir, argv[6]);
+	strcpy(register_pipe_path, argv[7]);
+
+	/* fazer o FIFO (averiguar se a permissao está bem) */
+	if( mkfifo(register_pipe_path,  0666) ==-1){
+		if(errno !=EEXIST){
+			printf("Could not create FIFO file\n"); // se o FIFO ja existir da -1
+			return 1;
+		}
+	}
+
+	while(1){
+		/* este vai ler o pedido do client de início de sessao */
+		int fd = open(register_pipe_path, O_RDONLY);
+		if(fd==-1) return 1;
+	}
+
+	close(fd);
+
+	
+
 
 	Resources resources = {
     .ram = ram,
@@ -223,14 +122,14 @@ int main(int argc, char **argv){
 
 	dc.cores_maquina=cores;
 
-	struct dirent **lista;
-	int n = scandir(dir, &lista, filtro, alphasort); //devolve o numero de ficheiros q obedecem ao filtro
-	if (n == -1) {
-		perror("scandir");
-		datacenter_destroy(&dc);
-		return 1;
-	}
-	
+	// struct dirent **lista;
+	// int n = scandir(dir, &lista, filtro, alphasort); //devolve o numero de ficheiros q obedecem ao filtro
+	// if (n == -1) {
+	// 	perror("scandir");
+	// 	datacenter_destroy(&dc);
+	// 	return 1;
+	// }
+
 ////////////////// novo	
 	Work w = { .dc = &dc, .files = lista, .n = n, .next = 0, .dir = argv[6] };
 	pthread_mutex_init(&w.m, NULL);
