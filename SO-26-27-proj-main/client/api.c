@@ -50,7 +50,28 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
     (void) client_id;
 
     //TODO: create pipes and connect to the server through the server_pipe_path
-    printf("Connect: Implement me pls\n");
+
+
+/* 2º ABRIR O FIFO DE REGISTO QUE VEM DO SERVER*/
+    int fd_server = open(server_pipe_path, O_WRONLY);
+    if(fd_server==-1) return 1;
+    
+	char opcode='1';
+	char requestPipe[sizeof(char)*40] = {0};
+    strncpy(requestPipe, req_pipe_path, sizeof(requestPipe) - 1);
+	char responsePipe[sizeof(char)*40] = {0};
+    strncpy(responsePipe, resp_pipe_path, sizeof(responsePipe) - 1);
+	char clientID[sizeof(unsigned int)];
+    memcpy(clientID, &client_id, sizeof(unsigned int));
+	
+    while(1){
+		write(fd_server, &opcode,sizeof(opcode));
+		write(fd_server,requestPipe,sizeof(requestPipe) );
+		write(fd_server,responsePipe,sizeof(responsePipe));
+		write(fd_server,clientID,sizeof(clientID));
+		break;
+    }
+    close(fd_server);
 
 /* 1º CRIAR 2 FIFOS DE REQUEST E RESPOSTA*/    
 
@@ -82,15 +103,6 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
     int fd_resp = open(resp_pipe_path, O_RDONLY);
     if (fd_resp == -1) return 1;
 
-/* 2º ABRIR O FIFO DE REGISTO QUE VEM DO SERVER*/
-    int fd_server = open(server_pipe_path, O_WRONLY);
-    if(fd_server==-1) return 1;
-
-    char mensagem[MAX_STRING_SIZE];
-    strcpy(mensagem, "OLA");
-    while(1){
-        write(fd_server, mensagem, sizeof(mensagem));
-    }
 
     // TODO: These values should be initialized with data received from the server
     size_t num_servers = 0, ram = 0, disk = 0;

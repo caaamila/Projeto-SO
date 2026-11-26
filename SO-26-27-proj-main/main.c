@@ -33,27 +33,27 @@ typedef struct {
 	pthread_mutex_t m; 
 } Work;
 
-static void *worker(void *arg) {
-  Work *w = arg;
-  for (;;) {
-    pthread_mutex_lock(&w->m);
-    int i;
-	if(w->next < w->n){
-		i=w->next;
-		w->next++;
-	}
-	else{
-		i=-1;
-	}
-    pthread_mutex_unlock(&w->m);
-    if (i < 0) break;
+// static void *worker(void *arg) {
+//   Work *w = arg;
+//   for (;;) {
+//     pthread_mutex_lock(&w->m);
+//     int i;
+// 	if(w->next < w->n){
+// 		i=w->next;
+// 		w->next++;
+// 	}
+// 	else{
+// 		i=-1;
+// 	}
+//     pthread_mutex_unlock(&w->m);
+//     if (i < 0) break;
 	
-    char path[MAX_PATH_SIZE*2];
-    snprintf(path, sizeof path, "%s/%s", w->dir, w->files[i]->d_name);
-    process_file(w->dc, path);
-  }
-  return NULL;
-}
+//     char path[MAX_PATH_SIZE*2];
+//     snprintf(path, sizeof path, "%s/%s", w->dir, w->files[i]->d_name);
+//     process_file(w->dc, path);
+//   }
+//   return NULL;
+// }
 ////////////////////////////////
 
 int main(int argc, char **argv){
@@ -90,6 +90,7 @@ int main(int argc, char **argv){
 
 	strcpy(register_pipe_path, argv[7]);
 
+	unlink(register_pipe_path);
 	/* fazer o FIFO (averiguar se a permissao está bem) */
 	if( mkfifo(register_pipe_path,  0666) ==-1){
 		if(errno !=EEXIST){
@@ -98,16 +99,26 @@ int main(int argc, char **argv){
 		}
 	}
 
+	printf("Opening %s\n", register_pipe_path);
+	int fd = open(register_pipe_path, O_RDONLY);
+	if(fd==-1) return 1;
+
+	char opcode[sizeof(char)];
+	char requestPipe[sizeof(char)*40];
+	char responsePipe[sizeof(char)*40];
+	char clientID[sizeof(unsigned int)];
+	
 	while(1){
 		/* este vai ler o pedido do client de início de sessao */
-		int fd = open(register_pipe_path, O_RDONLY);
-		if(fd==-1) return 1;
+		read(fd,opcode,sizeof(opcode));
+		read(fd,requestPipe,sizeof(requestPipe) );
+		read(fd,responsePipe,sizeof(responsePipe));
+		read(fd,clientID,sizeof(clientID));
+		printf("%s\n%s\n%s\n%s\n", opcode, requestPipe, responsePipe, clientID);
+		break;
 	}
 
 	close(fd);
-
-	
-
 
 	Resources resources = {
     .ram = ram,
@@ -131,39 +142,39 @@ int main(int argc, char **argv){
 	// }
 
 ////////////////// novo	
-	Work w = { .dc = &dc, .files = lista, .n = n, .next = 0, .dir = argv[6] };
-	pthread_mutex_init(&w.m, NULL);
+	// Work w = { .dc = &dc, .files = lista, .n = n, .next = 0, .dir = argv[6] };
+	// pthread_mutex_init(&w.m, NULL);
 
-	size_t nthreads = (size_t)n < max_threads ? (size_t)n : max_threads;
-	pthread_t *tids = malloc((nthreads ? nthreads : 1) * sizeof(pthread_t));
-	if (tids == NULL) {
-		perror("malloc");
-		nthreads = 0;
-	}
+	// size_t nthreads = (size_t)n < max_threads ? (size_t)n : max_threads;
+	// pthread_t *tids = malloc((nthreads ? nthreads : 1) * sizeof(pthread_t));
+	// if (tids == NULL) {
+	// 	perror("malloc");
+	// 	nthreads = 0;
+	// }
 
-	size_t created = 0;
-	for (size_t t = 0; t < nthreads; t++) {
-		if (pthread_create(&tids[t], NULL, worker, &w) != 0) {
-			fprintf(stderr, "Failed to create thread.\n");
-			break;
-		}
-		created++;
-	}
+	// size_t created = 0;
+	// for (size_t t = 0; t < nthreads; t++) {
+	// 	if (pthread_create(&tids[t], NULL, worker, &w) != 0) {
+	// 		fprintf(stderr, "Failed to create thread.\n");
+	// 		break;
+	// 	}
+	// 	created++;
+	// }
 
-	if (created == 0)
-		worker(&w);
+	// if (created == 0)
+	// 	worker(&w);
  
-	for (size_t t = 0; t < created; t++)
-		pthread_join(tids[t], NULL);
+	// for (size_t t = 0; t < created; t++)
+	// 	pthread_join(tids[t], NULL);
  
-	pthread_mutex_destroy(&w.m);
-	free(tids);
-	for (int i = 0; i < n; i++)
-		free(lista[i]);
-	free(lista);
+	// pthread_mutex_destroy(&w.m);
+	// free(tids);
+	// for (int i = 0; i < n; i++)
+	// 	free(lista[i]);
+	// free(lista);
  
-	datacenter_destroy(&dc);
-	return 0;
+	// datacenter_destroy(&dc);
+	// return 0;
 
 //////////////////////////	
 }
