@@ -52,29 +52,9 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
     //TODO: create pipes and connect to the server through the server_pipe_path
 
 
-/* 2º ABRIR O FIFO DE REGISTO QUE VEM DO SERVER*/
-    int fd_server = open(server_pipe_path, O_WRONLY);
-    if(fd_server==-1) return 1;
-    
-	char opcode=1;
-	char requestPipe[sizeof(char)*40] = {0};
-    strncpy(requestPipe, req_pipe_path, sizeof(requestPipe) - 1);
-	char responsePipe[sizeof(char)*40] = {0};
-    strncpy(responsePipe, resp_pipe_path, sizeof(responsePipe) - 1);
+/* 1º CRIAR 2 FIFOS DE REQUEST E RESPOSTA (so criar, fazer as coisas la em baixo)*/    
 
-   // char buffer[sizeof(opcode)+sizeof(requestPipe)+sizeof(responsePipe)+sizeof(unsigned int)];
-	
-    while(1){
-		write(fd_server, &opcode,sizeof(opcode));
-		write(fd_server,requestPipe,sizeof(requestPipe) );
-		write(fd_server,responsePipe,sizeof(responsePipe));
-		write(fd_server, &client_id,sizeof(client_id));
-		break;
-    }
-    close(fd_server);
-
-/* 1º CRIAR 2 FIFOS DE REQUEST E RESPOSTA*/    
-
+    unlink(req_pipe_path);
 	/* fazer o FIFO de REQUEST */
 	if( mkfifo(req_pipe_path, 0666) ==-1){
 		if(errno !=EEXIST){
@@ -83,15 +63,7 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
 		}
 	}
 
-    int fd_req = open(req_pipe_path, O_WRONLY);
-    if (fd_req == -1) return 1;
-    /** aqui nesta zona faço o que eu quero que o FIFO escreva para mandar o request ao servidor
-     * 
-     * write(qq coisa)
-     * close(fd_req)
-     */
-
-
+    unlink(resp_pipe_path);
     /* fazer o FIFO de RESPONSE */
 	if( mkfifo(resp_pipe_path, 0666) ==-1){
 		if(errno !=EEXIST){
@@ -100,8 +72,49 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
 		}
 	}
 
+/* 2º ABRIR O FIFO DE REGISTO QUE VEM DO SERVER*/
+    int fd_server = open(server_pipe_path, O_WRONLY);
+    if(fd_server==-1) return 1;
+    
+	char opcode=1;
+	char requestPipe[40] = {0};
+    strncpy(requestPipe, req_pipe_path, sizeof(requestPipe) - 1);
+	char responsePipe[40] = {0};
+    strncpy(responsePipe, resp_pipe_path, sizeof(responsePipe) - 1);
+
+    char buffer[sizeof(opcode)+sizeof(requestPipe)+sizeof(responsePipe)+sizeof(unsigned int)];
+    size_t offset=0;
+
+    memcpy(buffer+offset, &opcode, sizeof(opcode));
+    offset+=sizeof(opcode);
+    memcpy(buffer+offset, requestPipe, sizeof(requestPipe));
+    offset+=sizeof(requestPipe);
+    memcpy(buffer+offset, responsePipe, sizeof(responsePipe));
+    offset+=sizeof(responsePipe);
+    memcpy(buffer+offset, &client_id, sizeof(client_id));
+    offset+=sizeof(client_id);
+
+
+    while(1){
+        write(fd_server,buffer, offset);
+		break;
+    }
+    close(fd_server);
+
+/* FUNCIONALIDADE DOS FIFOS DE REQUEST E RESPONSE*/
+    int fd_req = open(req_pipe_path, O_WRONLY);
+    if (fd_req == -1) return 1;
+    /** aqui nesta zona faço o que eu quero que o FIFO escreva para mandar o request ao servidor
+     * 
+     * write(qq coisa)
+     * close(fd_req)
+     */
+
     int fd_resp = open(resp_pipe_path, O_RDONLY);
     if (fd_resp == -1) return 1;
+
+/************************************************/
+
 
 
     // TODO: These values should be initialized with data received from the server
