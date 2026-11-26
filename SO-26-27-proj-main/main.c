@@ -103,18 +103,18 @@ int main(int argc, char **argv){
 	int fd = open(register_pipe_path, O_RDONLY);
 	if(fd==-1) return 1;
 
-	char opcode[sizeof(char)];
+	char opcode;
 	char requestPipe[sizeof(char)*40];
 	char responsePipe[sizeof(char)*40];
-	char clientID[sizeof(unsigned int)];
+	unsigned int client_id;
 	
 	while(1){
 		/* este vai ler o pedido do client de início de sessao */
-		read(fd,opcode,sizeof(opcode));
+		read(fd,&opcode,sizeof(opcode));
 		read(fd,requestPipe,sizeof(requestPipe) );
 		read(fd,responsePipe,sizeof(responsePipe));
-		read(fd,clientID,sizeof(clientID));
-		printf("%s\n%s\n%s\n%s\n", opcode, requestPipe, responsePipe, clientID);
+		read(fd,&client_id,sizeof(client_id));
+		printf("%d\n%s\n%s\n%u\n", opcode, requestPipe, responsePipe, client_id);
 		break;
 	}
 

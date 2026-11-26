@@ -56,19 +56,19 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
     int fd_server = open(server_pipe_path, O_WRONLY);
     if(fd_server==-1) return 1;
     
-	char opcode='1';
+	char opcode=1;
 	char requestPipe[sizeof(char)*40] = {0};
     strncpy(requestPipe, req_pipe_path, sizeof(requestPipe) - 1);
 	char responsePipe[sizeof(char)*40] = {0};
     strncpy(responsePipe, resp_pipe_path, sizeof(responsePipe) - 1);
-	char clientID[sizeof(unsigned int)];
-    memcpy(clientID, &client_id, sizeof(unsigned int));
+
+   // char buffer[sizeof(opcode)+sizeof(requestPipe)+sizeof(responsePipe)+sizeof(unsigned int)];
 	
     while(1){
 		write(fd_server, &opcode,sizeof(opcode));
 		write(fd_server,requestPipe,sizeof(requestPipe) );
 		write(fd_server,responsePipe,sizeof(responsePipe));
-		write(fd_server,clientID,sizeof(clientID));
+		write(fd_server, &client_id,sizeof(client_id));
 		break;
     }
     close(fd_server);
