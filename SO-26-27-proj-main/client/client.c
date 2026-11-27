@@ -1,6 +1,6 @@
 #include "parser.h"
 #include "api.h"
-#include "constants.h"
+#include "../common/constants.h"
 
 #include <stdio.h>
 #include <stdlib.h>

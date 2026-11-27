@@ -13,17 +13,19 @@ endif
 
 TARGETS = client
 
+vpath %.c ../common
+vpath %.h ../common
+
 all: $(TARGETS)
 
-client: client.c common.h  constants.h filesystem.o parser.o api.o 
-	$(CC) $(CFLAGS) -o client client.c filesystem.o parser.o api.o
+client: client.c ../common/common.h ../common/constants.h filesystem.o parser.o api.o
+	$(CC) $(CFLAGS) -I../common -o client client.c filesystem.o parser.o api.o
 
 %.o: %.c %.h
-	$(CC) $(CFLAGS) -c ${@:.o=.c}
-
+	$(CC) $(CFLAGS) -I../common -c $< -o $@
 
 clean:
-	rm -f *.o $(TARGETS) 
+	rm -f *.o $(TARGETS)
 
 format:
 	@which clang-format >/dev/null 2>&1 || echo "Please install clang-format to run this command"
