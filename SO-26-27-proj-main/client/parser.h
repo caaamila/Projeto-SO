@@ -3,8 +3,8 @@
 
 #include <stddef.h>
 
-#include "constants.h"
-#include "common.h"
+#include "../common/constants.h"
+#include "../common/common.h"
 
 typedef enum {
   CMD_DEFINE,

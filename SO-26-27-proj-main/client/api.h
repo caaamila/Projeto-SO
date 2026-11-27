@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 
-#include "common.h"
+#include "../common/common.h"
 #include "parser.h"
 
 // Opcodes for client-server communication
