@@ -49,8 +49,6 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
     (void) server_pipe_path;
     (void) client_id;
 
-    //TODO: create pipes and connect to the server through the server_pipe_path
-
 
 /* 1º CRIAR 2 FIFOS DE REQUEST E RESPOSTA (so criar, fazer as coisas la em baixo)*/    
 
@@ -112,14 +110,19 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
 
     int fd_resp = open(resp_pipe_path, O_RDONLY);
     if (fd_resp == -1) return 1;
-
 /************************************************/
 
-
-
-    // TODO: These values should be initialized with data received from the server
     size_t num_servers = 0, ram = 0, disk = 0;
     double cpus = 0.0;
+    char result=0;
+
+    if(read(fd_resp, &result, sizeof(result))<=0 || result!=0){
+        return 1;
+    }
+    read(fd_resp, &num_servers, sizeof(num_servers));
+    read(fd_resp, &ram, sizeof(ram));
+    read(fd_resp, &disk, sizeof(disk));
+    read(fd_resp, &cpus, sizeof(cpus));
 
     //Print server's specifications to stdout
     pretty_print_cloud_specs(num_servers, ram, disk, cpus);

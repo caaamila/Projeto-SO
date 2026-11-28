@@ -117,8 +117,33 @@ int main(int argc, char **argv){
 		printf("%d\n%s\n%s\n%u\n", opcode, requestPipe, responsePipe, client_id);
 		break;
 	}
-
 	close(fd);
+
+	int fd_req= open(requestPipe, O_RDONLY);
+	if(fd_req==-1) return 1;
+
+	int fd_resp = open(responsePipe, O_WRONLY);
+    if(fd_resp==-1) return 1;
+
+	char result=0;
+	char buffer[sizeof(result)+sizeof(servers)+sizeof(ram)+sizeof(disk)+sizeof(cpu)];
+	size_t offset= 0;
+
+	memcpy(buffer+offset, &result, sizeof(result));
+	offset += sizeof(result);
+	memcpy(buffer+offset, &servers, sizeof(servers));
+	offset += sizeof(servers);
+	memcpy(buffer+offset, &ram, sizeof(ram));
+	offset += sizeof(ram);
+	memcpy(buffer+offset, &disk, sizeof(disk));
+	offset += sizeof(disk);
+	memcpy(buffer+offset, &cpu, sizeof(cpu));
+	offset += sizeof(cpu);
+
+	write(fd_resp, buffer, offset);
+
+	close(fd_resp);
+
 
 	Resources resources = {
     .ram = ram,
