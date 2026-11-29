@@ -88,7 +88,20 @@ int main(int argc, char **argv){
 		return 1;
 	}
 
-	strcpy(register_pipe_path, argv[7]);
+	strcpy(register_pipe_path, argv[7]);	
+
+	Resources resources = {
+    .ram = ram,
+    .disk = disk,
+    .cpu = cpu,
+	};
+
+	if(datacenter_configure(&dc, servers, &resources) != 0){
+		fprintf(stderr, "Failed to configure Data Center.\n");
+		return 1;
+	}
+
+	dc.cores_maquina=cores;
 
 	unlink(register_pipe_path);
 	/* fazer o FIFO (averiguar se a permissao está bem) */
@@ -114,49 +127,97 @@ int main(int argc, char **argv){
 		read(fd,requestPipe,sizeof(requestPipe) );
 		read(fd,responsePipe,sizeof(responsePipe));
 		read(fd,&client_id,sizeof(client_id));
-		printf("%d\n%s\n%s\n%u\n", opcode, requestPipe, responsePipe, client_id);
-		break;
+		printf("%d\n%s\n%s\n%u ----------\n", opcode, requestPipe, responsePipe, client_id);
+
+
+		int fd_req= open(requestPipe, O_RDONLY);
+		if(fd_req==-1) return 1;
+
+		int fd_resp = open(responsePipe, O_WRONLY);
+		if(fd_resp==-1) return 1;
+
+		char result=0;
+		char buffer[sizeof(result)+sizeof(servers)+sizeof(ram)+sizeof(disk)+sizeof(cpu)];
+		size_t offset= 0;
+
+		memcpy(buffer+offset, &result, sizeof(result));
+		offset += sizeof(result);
+		memcpy(buffer+offset, &servers, sizeof(servers));
+		offset += sizeof(servers);
+		memcpy(buffer+offset, &ram, sizeof(ram));
+		offset += sizeof(ram);
+		memcpy(buffer+offset, &disk, sizeof(disk));
+		offset += sizeof(disk);
+		memcpy(buffer+offset, &cpu, sizeof(cpu));
+		offset += sizeof(cpu);
+
+		write(fd_resp, buffer, offset);
+
+		//close(fd_resp);
+
+		int client_ativo=1;
+		while(client_ativo){
+			ssize_t opcode_operacao = read(fd_req, &opcode, sizeof(opcode));
+
+			if(opcode_operacao<=0){
+				client_ativo=0;
+				break;
+			}
+
+			switch (opcode)
+			{
+			/*DISCONNECT */
+			case 2: 
+				/* code */
+				break;
+
+			/*DEFINE*/
+			case 3:
+				VMType vm_type;
+				//inicializa tudo a 0 na struct
+				memset(&vm_type, 0, sizeof(vm_type));
+
+				read(fd_req, &vm_type.id, sizeof(vm_type.id));
+				read(fd_req, &vm_type.input_folder, sizeof(vm_type.input_folder));
+				read(fd_req, &vm_type.exec_path, sizeof(vm_type.exec_path));
+				read(fd_req, &vm_type.required.ram, sizeof(vm_type.required.ram));
+				read(fd_req, &vm_type.required.disk, sizeof(vm_type.required.disk));
+				read(fd_req, &vm_type.required.cpu, sizeof(vm_type.required.cpu));
+
+				if(datacenter_define_VM(&dc, &vm_type)==0){
+					result=0;
+				}
+				else
+					result =1;
+
+				if (write(fd_resp, &result, 1) != 1) {
+        			client_ativo = 0;
+    			}
+				break;
+
+			/*RESERVE*/	
+			case 4:
+				/* code */
+				break;
+
+			/*RUN*/
+			case 5:
+				/* code */
+				break;
+
+			/*LIST*/
+			case 6:
+				/* code */
+				break;
+
+			default:
+				client_ativo=0;
+				break;
+			}
+		}
 	}
 	close(fd);
 
-	int fd_req= open(requestPipe, O_RDONLY);
-	if(fd_req==-1) return 1;
-
-	int fd_resp = open(responsePipe, O_WRONLY);
-    if(fd_resp==-1) return 1;
-
-	char result=0;
-	char buffer[sizeof(result)+sizeof(servers)+sizeof(ram)+sizeof(disk)+sizeof(cpu)];
-	size_t offset= 0;
-
-	memcpy(buffer+offset, &result, sizeof(result));
-	offset += sizeof(result);
-	memcpy(buffer+offset, &servers, sizeof(servers));
-	offset += sizeof(servers);
-	memcpy(buffer+offset, &ram, sizeof(ram));
-	offset += sizeof(ram);
-	memcpy(buffer+offset, &disk, sizeof(disk));
-	offset += sizeof(disk);
-	memcpy(buffer+offset, &cpu, sizeof(cpu));
-	offset += sizeof(cpu);
-
-	write(fd_resp, buffer, offset);
-
-	close(fd_resp);
-
-
-	Resources resources = {
-    .ram = ram,
-    .disk = disk,
-    .cpu = cpu,
-	};
-
-	if(datacenter_configure(&dc, servers, &resources) != 0){
-		fprintf(stderr, "Failed to configure Data Center.\n");
-		return 1;
-	}
-
-	dc.cores_maquina=cores;
 
 	// struct dirent **lista;
 	// int n = scandir(dir, &lista, filtro, alphasort); //devolve o numero de ficheiros q obedecem ao filtro

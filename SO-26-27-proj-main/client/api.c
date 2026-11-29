@@ -9,7 +9,11 @@
 #include <errno.h>
 #include "api.h"
 #include "parser.h"
-
+#include "filesystem.h"
+static int  r_fd_req  = -1; //assume-se q o fd nao está aberto
+static int  r_fd_resp = -1;
+static char r_req_pipe_path[MAX_PATH_SIZE];
+static char r_resp_pipe_path[MAX_PATH_SIZE];
 
 void pretty_print_cloud_specs(size_t num_servers, size_t ram, size_t disk, double cpus) {
     printf("╔══════════════════════════════════════════╗\n");
@@ -110,7 +114,6 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
 
     int fd_resp = open(resp_pipe_path, O_RDONLY);
     if (fd_resp == -1) return 1;
-/************************************************/
 
     size_t num_servers = 0, ram = 0, disk = 0;
     double cpus = 0.0;
@@ -124,6 +127,11 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
     read(fd_resp, &disk, sizeof(disk));
     read(fd_resp, &cpus, sizeof(cpus));
 
+    r_fd_req=fd_req;
+    r_fd_resp=fd_resp;
+    strncpy(r_req_pipe_path, req_pipe_path, sizeof(req_pipe_path)-1);
+    strncpy(r_resp_pipe_path, resp_pipe_path, sizeof(resp_pipe_path)-1);
+
     //Print server's specifications to stdout
     pretty_print_cloud_specs(num_servers, ram, disk, cpus);
     return 0;
@@ -131,16 +139,67 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
 
 
 int cloudIst_disconnect(void){
-    //TODO close pipes
-    printf("Implement me pls\n");
-    return 0;
+    if(r_fd_req == -1) return 1;
+    if(r_fd_resp ==-1 )return 1;
+
+    char opcode = 2;
+    ssize_t n = write(r_fd_req, &opcode, sizeof(opcode));
+
+    close(r_fd_resp);
+    close(r_fd_req);
+    r_fd_req=r_fd_resp=-1;
+    unlink(r_req_pipe_path);
+    unlink(r_resp_pipe_path);
+
+    if(n==1){
+        return 0;
+    }
+    else
+        return 1;
+
 }
 
 int cloudIst_define(VMType vm_type) {
+    //send define command to the server (through the request pipe) and wait for the response (through the response pipe)
+
     (void) vm_type;
-    //TODO: send define command to the server (through the request pipe) and wait for the response (through the response pipe)
-    printf("Implement me pls\n");
-    return 0;
+    char result;
+
+    if(r_fd_req == -1) return 1;
+
+    char opcode=3;
+
+    char buffer[sizeof(opcode)+sizeof(vm_type.id)+sizeof(vm_type.input_folder)+sizeof(vm_type.exec_path)+sizeof(vm_type.required.ram)
+    +sizeof(vm_type.required.disk)+sizeof(vm_type.required.cpu)];
+
+    size_t offset=0;
+
+    memcpy(buffer+offset, &opcode, sizeof(opcode));
+    offset+=sizeof(opcode);
+    memcpy(buffer+offset, &vm_type.id, sizeof(vm_type.id));
+    offset+=sizeof(vm_type.id);
+    memcpy(buffer+offset, vm_type.input_folder, sizeof(vm_type.input_folder));
+    offset+=sizeof(vm_type.input_folder);
+    memcpy(buffer+offset, vm_type.exec_path, sizeof(vm_type.exec_path));
+    offset+=sizeof(vm_type.exec_path);
+    memcpy(buffer+offset, &vm_type.required.ram, sizeof(vm_type.required.ram));
+    offset+=sizeof(vm_type.required.ram);
+    memcpy(buffer+offset, &vm_type.required.disk, sizeof(vm_type.required.disk));
+    offset+=sizeof(vm_type.required.disk);
+    memcpy(buffer+offset, &vm_type.required.cpu, sizeof(vm_type.required.cpu));
+    offset+=sizeof(vm_type.required.cpu);
+
+    ssize_t w = write(r_fd_req, buffer, offset);
+    if (w != (ssize_t) offset) return 1;
+
+    ssize_t r = read(r_fd_resp, &result, sizeof(result));
+    if (r != 1) return 1; 
+
+    if(result == 0){
+        return 0;
+    }
+    else 
+        return 1;
 }
 
 int cloudIst_reserve(Reservation reservation) {
