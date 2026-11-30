@@ -113,7 +113,7 @@ int main(int argc, char **argv){
 	}
 
 	printf("Opening %s\n", register_pipe_path);
-	int fd = open(register_pipe_path, O_RDONLY);
+	int fd = open(register_pipe_path, O_RDWR);
 	if(fd==-1) return 1;
 
 	char opcode;
@@ -123,7 +123,8 @@ int main(int argc, char **argv){
 	
 	while(1){
 		/* este vai ler o pedido do client de início de sessao */
-		read(fd,&opcode,sizeof(opcode));
+		ssize_t n = read(fd,&opcode,1);
+		if(n<=0) continue;
 		read(fd,requestPipe,sizeof(requestPipe) );
 		read(fd,responsePipe,sizeof(responsePipe));
 		read(fd,&client_id,sizeof(client_id));
@@ -153,8 +154,6 @@ int main(int argc, char **argv){
 
 		write(fd_resp, buffer, offset);
 
-		//close(fd_resp);
-
 		int client_ativo=1;
 		while(client_ativo){
 			ssize_t opcode_operacao = read(fd_req, &opcode, sizeof(opcode));
@@ -167,8 +166,8 @@ int main(int argc, char **argv){
 			switch (opcode)
 			{
 			/*DISCONNECT */
-			case 2: 
-				/* code */
+			case 2:
+				client_ativo=0;
 				break;
 
 			/*DEFINE*/
@@ -214,6 +213,8 @@ int main(int argc, char **argv){
 				client_ativo=0;
 				break;
 			}
+			// close(fd_req);
+			// close(fd_resp);
 		}
 	}
 	close(fd);
