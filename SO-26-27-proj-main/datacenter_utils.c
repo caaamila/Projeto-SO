@@ -263,7 +263,7 @@ void spawn_vm_child(VM *vm, Reservation *reservation, DataCenter *dc) {
 		_exit(EXIT_FAILURE);
 	}
 	// Copiar recursivamente
-	int retorno=copy_directory_recursive(abs_input, vm_dir);
+	int retorno=copy_dir_recursive(abs_input, vm_dir);
 	if(retorno!=0){
 		fprintf(stderr, "Copia da vm %s falhou", vm->id);
 		_exit(1);
