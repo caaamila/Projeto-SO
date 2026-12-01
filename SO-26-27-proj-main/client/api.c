@@ -76,7 +76,7 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
     int fd_server = open(server_pipe_path, O_WRONLY);
     if(fd_server==-1) return 1;
     
-	char opcode=1;
+	char opcode=CONNECT;
 	char requestPipe[40] = {0};
     strncpy(requestPipe, req_pipe_path, sizeof(requestPipe) - 1);
 	char responsePipe[40] = {0};
