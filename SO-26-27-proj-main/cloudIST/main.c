@@ -87,37 +87,7 @@ int main(int argc, char **argv){
 		return 1;
 	}
 
-	strcpy(register_pipe_path, argv[7]);
-
-	unlink(register_pipe_path);
-	/* fazer o FIFO (averiguar se a permissao está bem) */
-	if( mkfifo(register_pipe_path,  0666) ==-1){
-		if(errno !=EEXIST){
-			printf("Could not create FIFO file\n"); // se o FIFO ja existir da -1
-			return 1;
-		}
-	}
-
-	printf("Opening %s\n", register_pipe_path);
-	int fd = open(register_pipe_path, O_RDONLY);
-	if(fd==-1) return 1;
-
-	char opcode;
-	char requestPipe[sizeof(char)*40];
-	char responsePipe[sizeof(char)*40];
-	unsigned int client_id;
-	
-	while(1){
-		/* este vai ler o pedido do client de início de sessao */
-		read(fd,&opcode,sizeof(opcode));
-		read(fd,requestPipe,sizeof(requestPipe) );
-		read(fd,responsePipe,sizeof(responsePipe));
-		read(fd,&client_id,sizeof(client_id));
-		printf("%d\n%s\n%s\n%u\n", opcode, requestPipe, responsePipe, client_id);
-		break;
-	}
-
-	close(fd);
+	strcpy(register_pipe_path, argv[7]);	
 
 	Resources resources = {
     .ram = ram,
@@ -131,6 +101,138 @@ int main(int argc, char **argv){
 	}
 
 	dc.cores_maquina=cores;
+
+	unlink(register_pipe_path);
+	/* fazer o FIFO (averiguar se a permissao está bem) */
+	if( mkfifo(register_pipe_path,  0666) ==-1){
+		if(errno !=EEXIST){
+			printf("Could not create FIFO file\n"); // se o FIFO ja existir da -1
+			return 1;
+		}
+	}
+
+	printf("Opening %s\n", register_pipe_path);
+	int fd = open(register_pipe_path, O_RDWR);
+	if(fd==-1) return 1;
+
+	char opcode;
+	char requestPipe[sizeof(char)*40];
+	char responsePipe[sizeof(char)*40];
+	unsigned int client_id;
+	
+	while(1){
+		/* este vai ler o pedido do client de início de sessao */
+		ssize_t n = read(fd,&opcode,1);
+		if(n<=0) continue;
+		read(fd,requestPipe,sizeof(requestPipe) );
+		read(fd,responsePipe,sizeof(responsePipe));
+		read(fd,&client_id,sizeof(client_id));
+		printf("%d\n%s\n%s\n%u ----------\n", opcode, requestPipe, responsePipe, client_id);
+
+
+		int fd_req= open(requestPipe, O_RDONLY);
+		if(fd_req==-1) return 1;
+
+		int fd_resp = open(responsePipe, O_WRONLY);
+		if(fd_resp==-1) return 1;
+
+		char result=0;
+		char buffer[sizeof(result)+sizeof(servers)+sizeof(ram)+sizeof(disk)+sizeof(cpu)];
+		size_t offset= 0;
+
+		memcpy(buffer+offset, &result, sizeof(result));
+		offset += sizeof(result);
+		memcpy(buffer+offset, &servers, sizeof(servers));
+		offset += sizeof(servers);
+		memcpy(buffer+offset, &ram, sizeof(ram));
+		offset += sizeof(ram);
+		memcpy(buffer+offset, &disk, sizeof(disk));
+		offset += sizeof(disk);
+		memcpy(buffer+offset, &cpu, sizeof(cpu));
+		offset += sizeof(cpu);
+
+		write(fd_resp, buffer, offset);
+
+		int client_ativo=1;
+		while(client_ativo){
+			ssize_t opcode_operacao = read(fd_req, &opcode, sizeof(opcode));
+
+			if(opcode_operacao<=0){
+				client_ativo=0;
+				break;
+			}
+
+			switch (opcode)
+			{
+			/*DISCONNECT */
+			case 2:
+				client_ativo=0;
+				break;
+
+			/*DEFINE*/
+			case 3:
+				VMType vm_type;
+				//inicializa tudo a 0 na struct
+				memset(&vm_type, 0, sizeof(vm_type));
+
+				read(fd_req, &vm_type.id, sizeof(vm_type.id));
+				read(fd_req, &vm_type.input_folder, sizeof(vm_type.input_folder));
+				read(fd_req, &vm_type.exec_path, sizeof(vm_type.exec_path));
+				read(fd_req, &vm_type.required.ram, sizeof(vm_type.required.ram));
+				read(fd_req, &vm_type.required.disk, sizeof(vm_type.required.disk));
+				read(fd_req, &vm_type.required.cpu, sizeof(vm_type.required.cpu));
+
+				if(datacenter_define_VM(&dc, &vm_type)==0){
+					result=0;
+				}
+				else
+					result =1;
+
+				if (write(fd_resp, &result, 1) != 1) {
+        			client_ativo = 0;
+    			}
+				break;
+
+			/*RESERVE*/	
+			case 4:
+				Reservation reservation;
+
+				memset(&reservation, 0, sizeof(reservation));
+
+				read(fd_req, &reservation.id, sizeof(reservation.id));
+				read(fd_req, &reservation.items_count, sizeof(reservation.items_count));
+				for(size_t i=0; i<reservation.items_count; i++){					
+					read(fd_req, &reservation.items[i].vm_type_id, sizeof(reservation.items[i].vm_type_id));
+					read(fd_req, &reservation.items[i].amount,     sizeof(reservation.items[i].amount));
+					read(fd_req, &reservation.items[i].server_id,  sizeof(reservation.items[i].server_id));
+				}
+
+				if(datacenter_reserve(&dc, &reservation)==0) result=0;
+				else result=1;
+
+				
+				break;
+
+			/*RUN*/
+			case 5:
+				/* code */
+				break;
+
+			/*LIST*/
+			case 6:
+				/* code */
+				break;
+
+			default:
+				client_ativo=0;
+				break;
+			}
+			// close(fd_req);
+			// close(fd_resp);
+		}
+	}
+	close(fd);
+
 
 	// struct dirent **lista;
 	// int n = scandir(dir, &lista, filtro, alphasort); //devolve o numero de ficheiros q obedecem ao filtro

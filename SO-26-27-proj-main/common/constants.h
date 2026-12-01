@@ -14,7 +14,6 @@
 #define MAX_RESERVATION_VMS    128
 
 #define CLOUDIST_ROOT "/tmp/CloudIST"
-#define STUDENT_ID "ist1117683"
+#define STUDENT_ID "ist1117663"
 #define BASE_DIR   "/tmp/CloudIST-" STUDENT_ID
-
 #endif

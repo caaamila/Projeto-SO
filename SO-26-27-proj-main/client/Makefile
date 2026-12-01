@@ -1,6 +1,6 @@
 CC = gcc
 
-CFLAGS = -ggdb -std=c2x -D_POSIX_C_SOURCE=200809L -pthread \
+CFLAGS = -ggdb -std=c2x -D_POSIX_C_SOURCE=200809L -pthread -Icommon \
 		 -Wall -Werror -Wextra \
 		 -Wcast-align -Wconversion -Wfloat-equal -Wformat=2 -Wnull-dereference -Wshadow -Wsign-conversion -Wundef -Wunreachable-code -Wunused \
  		 -fsanitize=undefined
