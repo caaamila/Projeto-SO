@@ -219,12 +219,16 @@ int main(int argc, char **argv){
 			/*RUN*/
 			case 5: {
 				char res_id[MAX_STRING_SIZE] = {0};
+
 				if (read(fd_req, res_id, sizeof(res_id)) != (ssize_t) sizeof(res_id)) {
 					client_ativo = 0;
 					break;
 				}
+
 				result = (datacenter_execute(&dc, res_id) == 0) ? 0 : 1;
+
 				if (write(fd_resp, &result, 1) != 1) client_ativo = 0;
+				
 				break;
 			}
 

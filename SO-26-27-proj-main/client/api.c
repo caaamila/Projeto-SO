@@ -245,16 +245,28 @@ int cloudIst_reserve(Reservation reservation) {
 int cloudIst_run(char *reservation_id) {
     if (r_fd_req == -1 || r_fd_resp == -1) return 1;
 
-    char buffer[1 + MAX_STRING_SIZE] = {0};   
-    buffer[0] = EXE;                        
-    strncpy(buffer + 1, reservation_id, MAX_STRING_SIZE - 1);
-
-    if (write(r_fd_req, buffer, sizeof(buffer)) != (ssize_t) sizeof(buffer)) return 1;
-
+    char opcode = 5;
     char result;
-    if (read(r_fd_resp, &result, sizeof(result)) != 1) return 1;
+    
+    char buffer[sizeof(opcode) + MAX_STRING_SIZE];   
+    memset(buffer, 0, sizeof(buffer));
+    
+    size_t offset=0;
 
-    return result == 0 ? 0 : 1;
+    memcpy(buffer + offset, &opcode, sizeof(opcode));
+    offset+=sizeof(opcode);
+
+    strncpy(buffer+offset, reservation_id, MAX_STRING_SIZE-1);
+    offset+=MAX_STRING_SIZE;
+
+    ssize_t w = write_all(r_fd_req, buffer, offset);
+    if (w==-1) return 1;
+    
+    ssize_t r = read_all(r_fd_resp, &result, sizeof(result));
+    if (r==-1) return 1;
+
+    if(result==0) return 0;
+    else return 1;
 }
 
 int cloudIst_list_vms() {
