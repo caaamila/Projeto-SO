@@ -18,7 +18,7 @@ cloudIST: main.c parser.o datacenter.o datacenter_utils.o resources.o filesystem
 	$(CC) $(CFLAGS) $(SLEEP) -o cloudIST main.c parser.o datacenter.o datacenter_utils.o resources.o filesystem.o -lm
 
 %.o: %.c %.h
-	$(CC) $(CFLAGS) -c ${@:.o=.c}
+	$(CC) $(CFLAGS) -c $< -o $@
 
 run: cloudIST
 	@./cloudIST

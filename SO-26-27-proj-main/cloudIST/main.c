@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <sys/types.h>
 #include <string.h>
+#include <pthread.h>
 //o scandir faz malloc ent temos q fazer free
 // o sccandir cria as struct dirent 
 // ele lê a diretoria, aloca memória para cada entrada e entrega no fim
@@ -214,14 +215,74 @@ int main(int argc, char **argv){
 				break;
 
 			/*RUN*/
-			case 5:
-				/* code */
+			case 5: {
+				char res_id[MAX_STRING_SIZE] = {0};
+				if (read(fd_req, res_id, sizeof(res_id)) != (ssize_t) sizeof(res_id)) {
+					client_ativo = 0;
+					break;
+				}
+				result = (datacenter_execute(&dc, res_id) == 0) ? 0 : 1;
+				if (write(fd_resp, &result, 1) != 1) client_ativo = 0;
 				break;
+			}
 
 			/*LIST*/
-			case 6:
-				/* code */
+			case 6: {
+				datacenter_reap_finished_vms(&dc);
+
+				/* mesma ordem de locks do datacenter_list */
+				pthread_rwlock_rdlock(&dc.types_lock);
+				for (size_t i = 0; i < dc.num_servers; i++)
+					pthread_mutex_lock(&dc.servers[i].lock);
+				pthread_mutex_lock(&dc.res_lock);
+
+				size_t total = 0;
+				for (size_t i = 0; i < dc.num_servers; i++)
+					total += dc.servers[i].num_hosted_vms;
+
+				size_t entry_size = MAX_VM_ID_STRING + MAX_STRING_SIZE + sizeof(int) + sizeof(size_t) + 1;
+				size_t msg_size = 1 + sizeof(size_t) + total * entry_size;
+				char *msg = calloc(1, msg_size);
+
+				if (msg != NULL) {
+					size_t off = 0;
+					msg[off++] = 0;                              
+					memcpy(msg + off, &total, sizeof(total));
+					off += sizeof(total);
+
+					for (size_t i = 0; i < dc.num_servers; i++) {
+						Server *server = &dc.servers[i];
+						for (size_t j = 0; j < server->num_hosted_vms; j++) {
+							VM *vm = server->hosted_vms[j];
+
+							strncpy(msg + off, vm->id, MAX_VM_ID_STRING - 1);
+							off += MAX_VM_ID_STRING;
+							if (vm->type) strncpy(msg + off, vm->type->id, MAX_STRING_SIZE - 1);
+							off += MAX_STRING_SIZE;
+
+							memcpy(msg + off, &vm->client_id, sizeof(vm->client_id));
+							off += sizeof(vm->client_id);
+							memcpy(msg + off, &server->id, sizeof(server->id));
+							off += sizeof(server->id);
+							msg[off++] = (char) vm->state;
+						}
+					}
+				}
+
+				pthread_mutex_unlock(&dc.res_lock);
+				for (size_t i = dc.num_servers; i-- > 0; )
+					pthread_mutex_unlock(&dc.servers[i].lock);
+				pthread_rwlock_unlock(&dc.types_lock);
+
+				if (msg == NULL) {
+					result = 1;
+					if (write(fd_resp, &result, 1) != 1) client_ativo = 0;
+				} else {
+					if (write(fd_resp, msg, msg_size) != (ssize_t) msg_size) client_ativo = 0;
+					free(msg);
+				}
 				break;
+			}
 
 			default:
 				client_ativo=0;

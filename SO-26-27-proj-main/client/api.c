@@ -210,17 +210,47 @@ int cloudIst_reserve(Reservation reservation) {
 }
 
 int cloudIst_run(char *reservation_id) {
-    (void) reservation_id;
-    //TODO: send run/arranca command to the server (through the request pipe) and wait for the response (through the response pipe)
-    printf("Implement me pls\n");
-    return 0;
+    if (r_fd_req == -1 || r_fd_resp == -1) return 1;
+
+    char buffer[1 + MAX_STRING_SIZE] = {0};   
+    buffer[0] = EXE;                        
+    strncpy(buffer + 1, reservation_id, MAX_STRING_SIZE - 1);
+
+    if (write(r_fd_req, buffer, sizeof(buffer)) != (ssize_t) sizeof(buffer)) return 1;
+
+    char result;
+    if (read(r_fd_resp, &result, sizeof(result)) != 1) return 1;
+
+    return result == 0 ? 0 : 1;
 }
 
 int cloudIst_list_vms() {
-    //TODO: send List command to the server (through the request pipe) and wait for the response (through the response pipe)
-    printf("Implement me pls\n");
+    if (r_fd_req == -1 || r_fd_resp == -1) return 1;
 
-    //TODO: dont forget to print output to stdout using the format from function print_vm()
+    char opcode = LIST;
+    if (write(r_fd_req, &opcode, sizeof(opcode)) != 1) return 1;
+
+    char result;
+    if (read(r_fd_resp, &result, sizeof(result)) != 1 || result != 0) return 1;
+
+    size_t num_vms;
+    if (read(r_fd_resp, &num_vms, sizeof(num_vms)) != (ssize_t) sizeof(num_vms)) return 1;
+
+    for (size_t i = 0; i < num_vms; i++) {
+        char vm_id[MAX_VM_ID_STRING];
+        char vm_type_id[MAX_STRING_SIZE];
+        int client_id;
+        size_t server_id;
+        char vm_state;
+
+        if (read(r_fd_resp, vm_id, sizeof(vm_id)) != (ssize_t) sizeof(vm_id)) return 1;
+        if (read(r_fd_resp, vm_type_id, sizeof(vm_type_id)) != (ssize_t) sizeof(vm_type_id)) return 1;
+        if (read(r_fd_resp, &client_id, sizeof(client_id)) != (ssize_t) sizeof(client_id)) return 1;
+        if (read(r_fd_resp, &server_id, sizeof(server_id)) != (ssize_t) sizeof(server_id)) return 1;
+        if (read(r_fd_resp, &vm_state, sizeof(vm_state)) != 1) return 1;
+
+        print_vm(vm_id, vm_type_id, server_id, vm_state);
+    }
     return 0;
 }
 
