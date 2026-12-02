@@ -204,9 +204,43 @@ int cloudIst_define(VMType vm_type) {
 
 int cloudIst_reserve(Reservation reservation) {
     (void) reservation;
-    //TODO: send reserve command to the server (through the request pipe) and wait for the response (through the response pipe)
-    printf("Implement me pls\n");
-    return 0;
+
+    if(r_fd_req==-1) return 1;
+
+    char opcode=4;
+    char result;
+
+    char buffer[sizeof(opcode)+sizeof(reservation.id)+sizeof(reservation.items_count)+reservation.items_count*
+    (sizeof(reservation.items[0].vm_type_id)+sizeof(reservation.items[0].amount)+sizeof(reservation.items[0].server_id))];
+
+    memset(buffer, 0, sizeof(buffer));
+    size_t offset=0;
+
+    memcpy(buffer+offset, &opcode, sizeof(opcode));
+    offset+=sizeof(opcode);
+    memcpy(buffer+offset, reservation.id, sizeof(reservation.id));
+    offset+=sizeof(reservation.id);
+    memcpy(buffer+offset, &reservation.items_count, sizeof(reservation.items_count));
+    offset+=sizeof(reservation.items_count);
+
+    for(size_t i=0; i<reservation.items_count; i++){
+        memcpy(buffer+offset, reservation.items[i].vm_type_id, sizeof(reservation.items[i].vm_type_id));
+        offset+=sizeof(reservation.items[i].vm_type_id);
+        memcpy(buffer+offset, &reservation.items[i].amount, sizeof(reservation.items[i].amount));
+        offset+=sizeof(reservation.items[i].amount);
+        memcpy(buffer+offset, &reservation.items[i].server_id, sizeof(reservation.items[i].server_id));
+        offset+=sizeof(reservation.items[i].server_id);
+    }
+
+    ssize_t w = write_all(r_fd_req, buffer, offset);
+    if (w==-1) return 1;
+    
+    ssize_t r = read_all(r_fd_resp, &result, sizeof(result));
+    if (r==-1) return 1;
+
+    if(result==0) return 0;
+    else return 1;
+
 }
 
 int cloudIst_run(char *reservation_id) {

@@ -202,16 +202,19 @@ int main(int argc, char **argv){
 
 				read(fd_req, &reservation.id, sizeof(reservation.id));
 				read(fd_req, &reservation.items_count, sizeof(reservation.items_count));
-				for(int i=0; i<reservation.items_count; i++){
-					read(fd_req, &reservation.items->vm_type_id, sizeof(reservation.items->vm_type_id));
-					read(fd_req, &reservation.items->amount, sizeof(reservation.items->amount));
-					read(fd_req, &reservation.items->server_id, sizeof(reservation.items->server_id));
+				for(size_t i=0; i<reservation.items_count; i++){
+					read(fd_req, &reservation.items[i].vm_type_id, sizeof(reservation.items[i].vm_type_id));
+					read(fd_req, &reservation.items[i].amount, sizeof(reservation.items[i].amount));
+					read(fd_req, &reservation.items[i].server_id, sizeof(reservation.items[i].server_id));
 				}
 
 				if(datacenter_reserve(&dc, &reservation)==0) result=0;
 				else result=1;
 
-				
+				if(write(fd_resp, &result , 1)!=1){
+					client_ativo=0;
+				}
+
 				break;
 
 			/*RUN*/
