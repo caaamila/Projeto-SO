@@ -142,7 +142,7 @@ int cloudIst_disconnect(void){
     if(r_fd_req == -1) return 1;
     if(r_fd_resp ==-1 )return 1;
 
-    char opcode = 2;
+    char opcode = DISCONNECT;
     ssize_t n = write(r_fd_req, &opcode, sizeof(opcode));
 
     close(r_fd_resp);
@@ -167,7 +167,7 @@ int cloudIst_define(VMType vm_type) {
 
     if(r_fd_req == -1) return 1;
 
-    char opcode=3;
+    char opcode=DEFINE;
 
     char buffer[sizeof(opcode)+sizeof(vm_type.id)+sizeof(vm_type.input_folder)+sizeof(vm_type.exec_path)+sizeof(vm_type.required.ram)
     +sizeof(vm_type.required.disk)+sizeof(vm_type.required.cpu)];
@@ -207,7 +207,7 @@ int cloudIst_reserve(Reservation reservation) {
 
     if(r_fd_req==-1) return 1;
 
-    char opcode=4;
+    char opcode=RESERVE;
     char result;
 
     char buffer[sizeof(opcode)+sizeof(reservation.id)+sizeof(reservation.items_count)+reservation.items_count*
@@ -245,7 +245,7 @@ int cloudIst_reserve(Reservation reservation) {
 int cloudIst_run(char *reservation_id) {
     if (r_fd_req == -1 || r_fd_resp == -1) return 1;
 
-    char opcode = 5;
+    char opcode = EXE;
     char result;
     
     char buffer[sizeof(opcode) + MAX_STRING_SIZE];   
@@ -273,9 +273,9 @@ int cloudIst_list_vms() {
     if (r_fd_req == -1 || r_fd_resp == -1) return 1;
 
     char opcode = LIST;
-    if (write(r_fd_req, &opcode, sizeof(opcode)) != 1) return 1;
+    if (write_all(r_fd_req, &opcode, sizeof(opcode)) == -1) return 1;
 
-    char result;
+    char result;    
     if (read(r_fd_resp, &result, sizeof(result)) != 1 || result != 0) return 1;
 
     size_t num_vms;
@@ -293,9 +293,10 @@ int cloudIst_list_vms() {
         if (read(r_fd_resp, &client_id, sizeof(client_id)) != (ssize_t) sizeof(client_id)) return 1;
         if (read(r_fd_resp, &server_id, sizeof(server_id)) != (ssize_t) sizeof(server_id)) return 1;
         if (read(r_fd_resp, &vm_state, sizeof(vm_state)) != 1) return 1;
-
         print_vm(vm_id, vm_type_id, server_id, vm_state);
+
     }
+    
     return 0;
 }
 
@@ -330,8 +331,6 @@ int send_command(ParsedCommand *cmd) {
         case CMD_LIST:
             if (cloudIst_list_vms()) {
                 fprintf(stderr, "Failed to list VMs.\n");
-            } else {
-                printf("show list");
             }
             break;
 

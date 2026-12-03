@@ -234,58 +234,33 @@ int main(int argc, char **argv){
 
 			/*LIST*/
 			case 6: {
-				datacenter_reap_finished_vms(&dc);
-
-				/* mesma ordem de locks do datacenter_list */
-				pthread_rwlock_rdlock(&dc.types_lock);
-				for (size_t i = 0; i < dc.num_servers; i++)
-					pthread_mutex_lock(&dc.servers[i].lock);
-				pthread_mutex_lock(&dc.res_lock);
-
 				size_t total = 0;
 				for (size_t i = 0; i < dc.num_servers; i++)
 					total += dc.servers[i].num_hosted_vms;
 
-				size_t entry_size = MAX_VM_ID_STRING + MAX_STRING_SIZE + sizeof(int) + sizeof(size_t) + 1;
-				size_t msg_size = 1 + sizeof(size_t) + total * entry_size;
-				char *msg = calloc(1, msg_size);
+				result = 0;
+				write(fd_resp, &result, 1);
+				write(fd_resp, &total, sizeof(total));
 
-				if (msg != NULL) {
-					size_t off = 0;
-					msg[off++] = 0;                              
-					memcpy(msg + off, &total, sizeof(total));
-					off += sizeof(total);
+				for (size_t i = 0; i < dc.num_servers; i++) {
+					Server *server = &dc.servers[i];
+					for (size_t j = 0; j < server->num_hosted_vms; j++) {
+						VM *vm = server->hosted_vms[j];
 
-					for (size_t i = 0; i < dc.num_servers; i++) {
-						Server *server = &dc.servers[i];
-						for (size_t j = 0; j < server->num_hosted_vms; j++) {
-							VM *vm = server->hosted_vms[j];
+						char vm_id[MAX_VM_ID_STRING] = {0};
+						char type_id[MAX_STRING_SIZE] = {0};
+						int cid = (int) vm->client_id;
+						char state = (char) vm->state;
 
-							strncpy(msg + off, vm->id, MAX_VM_ID_STRING - 1);
-							off += MAX_VM_ID_STRING;
-							if (vm->type) strncpy(msg + off, vm->type->id, MAX_STRING_SIZE - 1);
-							off += MAX_STRING_SIZE;
+						strncpy(vm_id, vm->id, sizeof(vm_id) - 1);
+						strncpy(type_id, vm->type->id, sizeof(type_id) - 1);
 
-							memcpy(msg + off, &vm->client_id, sizeof(vm->client_id));
-							off += sizeof(vm->client_id);
-							memcpy(msg + off, &server->id, sizeof(server->id));
-							off += sizeof(server->id);
-							msg[off++] = (char) vm->state;
-						}
+						write(fd_resp, vm_id, sizeof(vm_id));
+						write(fd_resp, type_id, sizeof(type_id));
+						write(fd_resp, &cid, sizeof(cid));
+						write(fd_resp, &server->id, sizeof(server->id));
+						write(fd_resp, &state, sizeof(state));
 					}
-				}
-
-				pthread_mutex_unlock(&dc.res_lock);
-				for (size_t i = dc.num_servers; i-- > 0; )
-					pthread_mutex_unlock(&dc.servers[i].lock);
-				pthread_rwlock_unlock(&dc.types_lock);
-
-				if (msg == NULL) {
-					result = 1;
-					if (write(fd_resp, &result, 1) != 1) client_ativo = 0;
-				} else {
-					if (write(fd_resp, msg, msg_size) != (ssize_t) msg_size) client_ativo = 0;
-					free(msg);
 				}
 				break;
 			}

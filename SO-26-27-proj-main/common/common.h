@@ -69,7 +69,8 @@ typedef struct Reservation {
     VM *vms[MAX_RESERVATION_VMS];                   // List of VMs in this reservation.
     size_t num_vms;                                 // Number of VMs in this reservation.
     size_t running_vms;                           
-    ReservationState state;                         // State of the reservation.
+    ReservationState state;                    // State of the reservation.
+    int client_id;
 } Reservation;
 
 #endif // COMMON_H
