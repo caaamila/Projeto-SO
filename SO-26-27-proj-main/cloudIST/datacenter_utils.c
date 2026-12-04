@@ -277,13 +277,14 @@ void spawn_vm_child(VM *vm, Reservation *reservation, DataCenter *dc) {
 	}
 	struct rlimit lim;
 	lim.rlim_cur = lim.rlim_max = (rlim_t)vm->type->required.ram << 30;
-	setrlimit(RLIMIT_AS, &lim);
- 
-	lim.rlim_cur = lim.rlim_max = (rlim_t)vm->type->required.disk << 30;
-	setrlimit(RLIMIT_FSIZE, &lim);
+	if (setrlimit(RLIMIT_AS, &lim) != 0) {
+		perror("setrlimit AS");
+		_exit(EXIT_FAILURE);
+	}
 
-	if (setrlimit(RLIMIT_FSIZE, &lim) != 0 || setrlimit(RLIMIT_AS, &lim)!=0) {
-		perror("setrlimit");
+	lim.rlim_cur = lim.rlim_max = (rlim_t)vm->type->required.disk << 30;
+	if (setrlimit(RLIMIT_FSIZE, &lim) != 0) {
+		perror("setrlimit FSIZE");
 		_exit(EXIT_FAILURE);
 	}
 
