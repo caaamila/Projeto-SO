@@ -9,6 +9,13 @@
 #include "../common/constants.h"
 #include "../common/filesystem.h"
 
+typedef struct VMList{
+    char vm_id[MAX_VM_ID];
+    char vm_type_id[MAX_STRING_SIZE];
+    unsigned int client_id;
+    size_t server_id;
+    char state;
+} VMList;
 
 typedef struct VMType{
   char id[MAX_STRING_SIZE];        // Id of VM type. eg: "V1"
@@ -66,7 +73,7 @@ typedef struct Reservation {
 
 	VM *vms[MAX_RESERVATION_VMS];                   // List of VMs in this reservation. por cada quantidade de uma certa vm fica tipo [res_maria1, resmaria2,resmaria3,resjoao4]
 	size_t num_vms;                                 // Number of VMs in this reservation.
-    int client_id;
+    unsigned int client_id;
 	ReservationState state;                         // State of the reservation.
 } Reservation;
 
@@ -169,5 +176,7 @@ void datacenter_wait(DataCenter *dc, unsigned int delay_ms);
  * @param dc Pointer to the DataCenter.
  */
 void datacenter_reap_finished_vms(DataCenter *dc);
+
+VMList *datacenter_list_snapshot(DataCenter *dc, size_t *count);
 
 #endif // DATACENTER__H

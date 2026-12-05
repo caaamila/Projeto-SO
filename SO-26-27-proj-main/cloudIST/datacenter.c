@@ -84,7 +84,7 @@ int datacenter_define_VM(DataCenter *dc, VMType *type){
     return 1;
   }
 
-  pthread_rwlock_wrlock(&dc->types_lock); ///esta em modo write pq tho? oq estamos a escrever?
+  pthread_rwlock_wrlock(&dc->types_lock); 
  
   if(VMType_exists(dc, type->id) != NULL){
     pthread_rwlock_unlock(&dc->types_lock); ///tem q se fazer unlock antes de returns
@@ -289,13 +289,43 @@ int datacenter_list(DataCenter *dc) {
   return 0;
 } 
 
-void datacenter_wait(DataCenter *dc, unsigned int delay_ms) {
-  unsigned int elapsed = 0;
-  struct timespec step = {0, 50 * 1000000}; // check every 50ms
- 
-  while (elapsed < delay_ms) {
-    nanosleep(&step, NULL);
-    elapsed += 50;
-    datacenter_reap_finished_vms(dc);
+/* para trancar os valores a usar no LIST em segurança por causa das threads*/
+VMList *datacenter_list_snapshot(DataCenter *dc, size_t *count){
+  *count=0;
+  datacenter_reap_finished_vms(dc);
+
+  pthread_rwlock_rdlock(&dc->types_lock);
+  for (size_t i = 0; i < dc->num_servers; i++)
+    pthread_mutex_lock(&dc->servers[i].lock);
+  pthread_mutex_lock(&dc->res_lock);
+
+  size_t total_hosted_vms_em_todos_servers = 0;  
+
+  for (size_t i = 0; i < dc->num_servers; i++) {
+    total_hosted_vms_em_todos_servers += dc->servers[i].num_hosted_vms;
   }
+
+  size_t total=total_hosted_vms_em_todos_servers;
+  VMList *vmlist = calloc(total > 0 ? total : 1, sizeof(VMList));
+  if(vmlist!=NULL){
+    size_t n=0;
+    for(size_t i=0; i<dc->num_servers; i++){
+      for(size_t j=0; j<dc->servers[i].num_hosted_vms; j++){
+        strncpy(vmlist[n].vm_id , dc->servers[i].hosted_vms[j]->id , sizeof(vmlist[n].vm_id)-1);
+        strncpy(vmlist[n].vm_type_id ,dc->servers[i].hosted_vms[j]->type->id, sizeof(vmlist[n].vm_type_id)-1);
+        vmlist[n].client_id=(unsigned int) dc->servers[i].hosted_vms[j]->client_id;
+        vmlist[n].server_id=dc->servers[i].hosted_vms[j]->server->id;
+        vmlist[n].state=(char)dc->servers[i].hosted_vms[j]->state;
+        n++;
+      }
+    }
+  *count=total_hosted_vms_em_todos_servers;
+
+  }
+
+  pthread_mutex_unlock(&dc->res_lock);
+  for (size_t i = dc->num_servers; i-- > 0; )
+    pthread_mutex_unlock(&dc->servers[i].lock);
+  pthread_rwlock_unlock(&dc->types_lock);
+  return vmlist;
 }
