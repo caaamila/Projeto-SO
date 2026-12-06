@@ -71,6 +71,7 @@ typedef struct Reservation {
     size_t running_vms;                           
     ReservationState state;                    // State of the reservation.
     int client_id;
+    unsigned int timeout;
 } Reservation;
 
 #endif // COMMON_H

@@ -132,6 +132,7 @@ void executa_comandos(DataCenter *dc, Task *task) {
 				memset(&reservation, 0, sizeof(reservation));
 
 				read(fd_req, &reservation.id, sizeof(reservation.id));
+				read(fd_req, &reservation.timeout, sizeof(reservation.timeout));
 				read(fd_req, &reservation.items_count, sizeof(reservation.items_count));
 				for(size_t i=0; i<reservation.items_count; i++){
 					read(fd_req, &reservation.items[i].vm_type_id, sizeof(reservation.items[i].vm_type_id));

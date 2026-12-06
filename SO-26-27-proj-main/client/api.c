@@ -210,7 +210,7 @@ int cloudIst_reserve(Reservation reservation) {
     char opcode=RESERVE;
     char result;
 
-    char buffer[sizeof(opcode)+sizeof(reservation.id)+sizeof(reservation.items_count)+reservation.items_count*
+    char buffer[sizeof(opcode)+sizeof(reservation.id)+sizeof(reservation.timeout)+sizeof(reservation.items_count)+reservation.items_count*
     (sizeof(reservation.items[0].vm_type_id)+sizeof(reservation.items[0].amount)+sizeof(reservation.items[0].server_id))];
 
     memset(buffer, 0, sizeof(buffer));
@@ -220,6 +220,8 @@ int cloudIst_reserve(Reservation reservation) {
     offset+=sizeof(opcode);
     memcpy(buffer+offset, reservation.id, sizeof(reservation.id));
     offset+=sizeof(reservation.id);
+    memcpy(buffer+offset, &reservation.timeout, sizeof(reservation.timeout));
+    offset+=sizeof(reservation.timeout);
     memcpy(buffer+offset, &reservation.items_count, sizeof(reservation.items_count));
     offset+=sizeof(reservation.items_count);
 

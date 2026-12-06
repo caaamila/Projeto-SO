@@ -38,7 +38,7 @@ typedef struct VM {
   Server *server; // Server where the VM is placed.
   pid_t pid;      // PID of executable file.
   VMState state;  // State of the VM.
-  int client_id;
+  unsigned int client_id;
 } VM;
 
 typedef struct Server {
@@ -75,6 +75,7 @@ typedef struct Reservation {
 	size_t num_vms;                                 // Number of VMs in this reservation.
     unsigned int client_id;
 	ReservationState state;                         // State of the reservation.
+    unsigned int timeout;
 } Reservation;
 
 typedef struct DataCenter {
