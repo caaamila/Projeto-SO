@@ -13,6 +13,7 @@
 
 char global_register_pipe_path[MAX_STRING_SIZE];
 int fd_global;
+size_t ja_reservou=0;
 //o scandir faz malloc ent temos q fazer free
 // o sccandir cria as struct dirent 
 // ele lê a diretoria, aloca memória para cada entrada e entrega no fim
@@ -60,7 +61,9 @@ void executa_comandos(DataCenter *dc, Task *task) {
 
 		int fd_resp = open(task->responsePipe, O_WRONLY);
 		if(fd_resp==-1) return ;
-		
+
+		char my_res_id[MAX_STRING_SIZE];
+
 		char opcode;
 		char result=0;
 		size_t num_servers=dc->num_servers;
@@ -141,7 +144,11 @@ void executa_comandos(DataCenter *dc, Task *task) {
 
 				reservation.client_id=task->client_id;
 
-				if(datacenter_reserve(dc, &reservation)==0) result=0;
+				if(ja_reservou==0 && datacenter_reserve(dc, &reservation)==0){
+					result=0;
+					ja_reservou=1;
+					memcpy(my_res_id, reservation.id, sizeof(my_res_id));
+				}
 				else result=1;
 
 				if(write(fd_resp, &result , 1)!=1){
@@ -200,6 +207,9 @@ void executa_comandos(DataCenter *dc, Task *task) {
 			}
 
 		}
+		if(ja_reservou==1){
+			delete_vm_pending( dc, my_res_id);
+		}
 		close(fd_req);
 		close(fd_resp);
 		return;
@@ -234,7 +244,6 @@ Task receber(void){
 
 void *threadCadaClient(void *arg){
 	DataCenter *dc=arg;
-	
 	while(1){
 		Task task= receber();
 		/* e depois com a task q recebeu, ou seja com as informaçoes

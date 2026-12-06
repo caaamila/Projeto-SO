@@ -38,7 +38,7 @@ typedef struct VM {
   Server *server; // Server where the VM is placed.
   pid_t pid;      // PID of executable file.
   VMState state;  // State of the VM.
-  int client_id;
+  unsigned int client_id;
 } VM;
 
 typedef struct Server {
@@ -84,7 +84,7 @@ typedef struct DataCenter {
 	VMType vm_types[MAX_VM_TYPES];
     size_t num_vm_types;
  
-	Reservation reservations[MAX_RESERVATIONS]; // [res_maria , res_joao] nao conta quantas VMs a maria e o joao reservaram
+	Reservation reservations[MAX_RESERVATIONS]; // [res_maria , res_joao] lista com structs Reservation
     size_t num_reservations;
  
 	int configured;		      // Whether the datacenter is configured or not.
@@ -178,5 +178,6 @@ void datacenter_wait(DataCenter *dc, unsigned int delay_ms);
 void datacenter_reap_finished_vms(DataCenter *dc);
 
 VMList *datacenter_list_snapshot(DataCenter *dc, size_t *count);
+void delete_vm_pending( DataCenter *dc, const char *id);
 
 #endif // DATACENTER__H

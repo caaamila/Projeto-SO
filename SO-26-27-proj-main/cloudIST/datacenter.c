@@ -329,3 +329,26 @@ VMList *datacenter_list_snapshot(DataCenter *dc, size_t *count){
   pthread_rwlock_unlock(&dc->types_lock);
   return vmlist;
 }
+
+void delete_vm_pending( DataCenter *dc, const char *id){
+ 
+  pthread_rwlock_rdlock(&dc->types_lock);
+  for (size_t i = 0; i < dc->num_servers; i++)
+    pthread_mutex_lock(&dc->servers[i].lock);
+  pthread_mutex_lock(&dc->res_lock);
+
+  for(size_t i=0; i<dc->num_reservations; i++){
+    Reservation *res=&dc->reservations[i];
+    if(strcmp(res->id, id)==0){
+      if((res->state)==RES_STATE_PENDING){
+        reservation_destroy(dc, res);
+        break;
+      }
+    }
+  }
+
+  pthread_mutex_unlock(&dc->res_lock);
+  for (size_t i = dc->num_servers; i-- > 0; )
+    pthread_mutex_unlock(&dc->servers[i].lock);
+  pthread_rwlock_unlock(&dc->types_lock);
+}
