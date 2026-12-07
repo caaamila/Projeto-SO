@@ -389,6 +389,14 @@ size_t parse_reserve(int fd, Reservation *reservation, size_t max_pairs){
     cleanup(fd, delimiter);
     return 0;
   }
+  
+  size_t timeout;
+  if(read_size_t(fd, &timeout, &delimiter) != 0 || delimiter != ' ' || timeout > UINT_MAX){
+    cleanup(fd, delimiter);
+    return 0;
+  }
+  tmp.timeout = (unsigned int) timeout;
+
 
   // Parse VM type and Number of VMs being reserved pairs.
   tmp.items_count = 0;
@@ -406,15 +414,6 @@ size_t parse_reserve(int fd, Reservation *reservation, size_t max_pairs){
     if(read_size_t(fd, &tmp.items[tmp.items_count].server_id, &delimiter) != 0){
       cleanup(fd, delimiter);
       return 0;
-    }
-
-    if(delimiter == '\n' || delimiter == '\0'){
-      size_t timeout;
-      if(read_size_t(fd, &timeout, &delimiter) != 0 || delimiter == '\n' || delimiter == '\0' || timeout > UINT_MAX){
-        cleanup(fd, delimiter);
-        return 0;
-      }
-    tmp.timeout = (unsigned int) timeout;
     }
 
     tmp.items_count++;
