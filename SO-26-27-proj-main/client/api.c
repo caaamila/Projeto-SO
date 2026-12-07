@@ -203,14 +203,14 @@ int cloudIst_define(VMType vm_type) {
 }
 
 int cloudIst_reserve(Reservation reservation) {
-        (void) reservation;
+    (void) reservation;
 
     if(r_fd_req==-1) return 1;
 
     char opcode=RESERVE;
     char result;
 
-    char buffer[sizeof(opcode)+sizeof(reservation.id)+sizeof(reservation.items_count)+reservation.items_count*
+    char buffer[sizeof(opcode)+sizeof(reservation.id)+sizeof(reservation.timeout)+sizeof(reservation.items_count)+reservation.items_count*
     (sizeof(reservation.items[0].vm_type_id)+sizeof(reservation.items[0].amount)+sizeof(reservation.items[0].server_id))];
 
     memset(buffer, 0, sizeof(buffer));
@@ -222,6 +222,8 @@ int cloudIst_reserve(Reservation reservation) {
     offset+=sizeof(reservation.id);
     memcpy(buffer+offset, &reservation.items_count, sizeof(reservation.items_count));
     offset+=sizeof(reservation.items_count);
+    memcpy(buffer+offset, &reservation.timeout, sizeof(reservation.timeout));
+    offset+=sizeof(reservation.timeout);
 
     for(size_t i=0; i<reservation.items_count; i++){
         memcpy(buffer+offset, reservation.items[i].vm_type_id, sizeof(reservation.items[i].vm_type_id));

@@ -297,15 +297,34 @@ void spawn_vm_child(VM *vm, Reservation *reservation, DataCenter *dc) {
 	char cpulimit_str[MAX_STRING_SIZE];
 	snprintf(cpulimit_str, sizeof(cpulimit_str), "%d", (int)cpulimit);   // cpulimit -l espera um inteiro
 
-	execlp("cpulimit", "cpulimit", "-q", "-f", "-l", cpulimit_str, "--", abs_exec, (char *)NULL);
+	pid_t vm_pid = fork();
+	if (vm_pid == 0) {
+		setpgid(0, 0);
+		execlp("cpulimit", "cpulimit", "-q", "-f", "-l", cpulimit_str, "--", abs_exec, (char *)NULL);
+		perror("execlp");
+		_exit(EXIT_FAILURE);
+	}
 
- 
-	perror("execlp");
+	int status;
+	sleep(reservation->timeout); //espera o tempo maximo da reserva
+	pid_t r = waitpid(vm_pid, &status, WNOHANG); //pergunta se a VM ja terminou sem bloquear WNOHANG
+	if (r == vm_pid)
+		_exit(WIFEXITED(status) ? WEXITSTATUS(status) : EXIT_FAILURE);
+	kill(-vm_pid, SIGTERM); //se nao terminou pede se que termine
+	sleep(2);
+
+	if (waitpid(vm_pid, &status, WNOHANG) != vm_pid){
+		kill(-vm_pid, SIGKILL);
+	}
+
+	if (reservation->client_pid > 0)
+		kill(reservation->client_pid, SIGUSR1);
+
 	_exit(EXIT_FAILURE);
+
 	// fprintf(stderr, "VM execution not implemented in base version.\n");
 	// return 0;
 }
-
 
 
 int spawn_all_vms( Reservation *res, DataCenter *dc) {

@@ -141,6 +141,7 @@ void executa_comandos(DataCenter *dc, Task *task) {
 					read(fd_req, &reservation.items[i].amount, sizeof(reservation.items[i].amount));
 					read(fd_req, &reservation.items[i].server_id, sizeof(reservation.items[i].server_id));
 				}
+				read(fd_req, &reservation.timeout, sizeof(reservation.timeout));
 
 				reservation.client_id=task->client_id;
 
@@ -341,8 +342,11 @@ int main(int argc, char **argv){
 		read(fd,task.requestPipe,sizeof(task.requestPipe) );
 		read(fd,task.responsePipe,sizeof(task.responsePipe));
 		read(fd,&task.client_id,sizeof(task.client_id));
+fprintf(stderr, "C [%d] Estabelecer ligação\n", task.client_id);
 
 		enviar(task);
+fprintf(stderr, "C [%d] ligação estabelecida\n", task.client_id);
+
 	}
 
 	pthread_mutex_destroy(&mutex);

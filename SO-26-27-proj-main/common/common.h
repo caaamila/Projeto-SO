@@ -58,6 +58,7 @@ typedef struct ReservationPair {
     size_t server_id;                 // Server where each VM will be running on.
 
     VMType *vm_type;                   // Used for search optimization.
+    unsigned int timeout;
 } ReservationItem;
 
 typedef struct Reservation {
@@ -71,6 +72,7 @@ typedef struct Reservation {
     size_t running_vms;                           
     ReservationState state;                    // State of the reservation.
     int client_id;
+    unsigned int timeout;
 } Reservation;
 
 #endif // COMMON_H
