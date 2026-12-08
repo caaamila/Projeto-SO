@@ -45,6 +45,7 @@ typedef struct{
 	char requestPipe[MAX_STRING_SIZE];
 	char responsePipe[MAX_STRING_SIZE];
 	unsigned int client_id;
+	pid_t client_pid;
 } Task;
 
 /*as seguintes informaçoes sao o buffer:*/
@@ -144,6 +145,7 @@ void executa_comandos(DataCenter *dc, Task *task) {
 				}
 
 				reservation.client_id=task->client_id;
+				reservation.client_pid = task->client_pid;
 
 				if(ja_reservou==0 && datacenter_reserve(dc, &reservation)==0){
 					result=0;
@@ -342,6 +344,7 @@ int main(int argc, char **argv){
 		read(fd,task.requestPipe,sizeof(task.requestPipe) );
 		read(fd,task.responsePipe,sizeof(task.responsePipe));
 		read(fd,&task.client_id,sizeof(task.client_id));
+		read(fd,&task.client_pid,sizeof(task.client_pid));
 fprintf(stderr, "C [%d] Estabelecer ligação\n", task.client_id);
 
 		enviar(task);

@@ -84,7 +84,7 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
 	char responsePipe[40] = {0};
     strncpy(responsePipe, resp_pipe_path, sizeof(responsePipe) - 1);
 
-    char buffer[sizeof(opcode)+sizeof(requestPipe)+sizeof(responsePipe)+sizeof(unsigned int)];
+    char buffer[sizeof(opcode)+sizeof(requestPipe)+sizeof(responsePipe)+sizeof(unsigned int)+sizeof(pid_t)];
     size_t offset=0;
 
     memcpy(buffer+offset, &opcode, sizeof(opcode));
@@ -95,6 +95,10 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
     offset+=sizeof(responsePipe);
     memcpy(buffer+offset, &client_id, sizeof(client_id));
     offset+=sizeof(client_id);
+    pid_t pid = getpid();
+    memcpy(buffer+offset, &pid, sizeof(pid));
+    offset+=sizeof(pid);
+
 
 
     while(1){
