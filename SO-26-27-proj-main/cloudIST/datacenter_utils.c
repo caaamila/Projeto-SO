@@ -298,8 +298,7 @@ void spawn_vm_child(VM *vm, Reservation *reservation) {
 	//snprintf(cpulimit_str, sizeof(cpulimit_str), "%d", (int)cpulimit);   // cpulimit -l espera um inteiro
 
 	pid_t vm_pid = fork();
-	if (vm_pid == 0) {
-		setpgid(0, 0);
+	if (vm_pid == 0) { //executado pelo filho
 		execl(abs_exec, abs_exec, (char *)NULL);
 		perror("execlp");
 		_exit(EXIT_FAILURE);
@@ -308,9 +307,10 @@ void spawn_vm_child(VM *vm, Reservation *reservation) {
 	int status;
 	unsigned int j=0;
 	while (j < reservation->timeout) {
-		sleep(1);
+		sleep(1); //obrigada a esperar 1 segundo
 		j+=1;
 		pid_t r = waitpid(vm_pid, &status, WNOHANG); //pergunta se a VM ja terminou sem bloquear WNOHANG
+		// se r == vm_pid a VM terminou
 		if (r == vm_pid)_exit(WIFEXITED(status) ? WEXITSTATUS(status) : EXIT_FAILURE);
 	}
 	
@@ -321,7 +321,7 @@ void spawn_vm_child(VM *vm, Reservation *reservation) {
 		if (waitpid(vm_pid, &status, WNOHANG) == vm_pid)
 			terminated = 1;
 	}
-
+	// se ignorou o SIGTERM faz se SIGKILL
 	if (!terminated)
 		kill(vm_pid, SIGKILL);
 
