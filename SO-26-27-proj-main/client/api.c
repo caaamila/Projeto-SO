@@ -10,10 +10,15 @@
 #include "api.h"
 #include "parser.h"
 #include "filesystem.h"
+#include <sys/wait.h>
+#include <sys/resource.h>
+#include <sys/stat.h> 
+#include <sys/types.h>
 static int  r_fd_req  = -1; //assume-se q o fd nao está aberto
 static int  r_fd_resp = -1;
 static char r_req_pipe_path[MAX_PATH_SIZE];
 static char r_resp_pipe_path[MAX_PATH_SIZE];
+
 
 void pretty_print_cloud_specs(size_t num_servers, size_t ram, size_t disk, double cpus) {
     printf("╔══════════════════════════════════════════╗\n");
@@ -98,8 +103,6 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
     pid_t pid = getpid();
     memcpy(buffer+offset, &pid, sizeof(pid));
     offset+=sizeof(pid);
-
-
 
     while(1){
         write(fd_server,buffer, offset);

@@ -170,7 +170,7 @@ int datacenter_execute(DataCenter *dc, const char *reservation_id) {
  
   res->state = RES_STATE_RUNNING;
   /* only fork() happens here; the heavy copy runs in the child */
-  int r = spawn_all_vms(res, dc);
+  int r = spawn_all_vms(res);
  
   pthread_mutex_unlock(&dc->res_lock);
   return r != 0;

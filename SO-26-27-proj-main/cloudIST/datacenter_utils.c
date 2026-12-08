@@ -313,18 +313,24 @@ void spawn_vm_child(VM *vm, Reservation *reservation) {
 		// se r == vm_pid a VM terminou
 		if (r == vm_pid)_exit(WIFEXITED(status) ? WEXITSTATUS(status) : EXIT_FAILURE);
 	}
-	
-	kill(vm_pid, SIGTERM); //se nao terminou pede se que termine
+
+	/*Caso o TIMEOUT seja ultrapassado as VMs devem ser 
+	terminadas enviando o signal SIGTERM*/
+	kill(vm_pid, SIGTERM);
 	int terminated = 0;
 	for (int i = 0; i < 2 && !terminated; i++) {
 		sleep(1);
 		if (waitpid(vm_pid, &status, WNOHANG) == vm_pid)
 			terminated = 1;
 	}
-	// se ignorou o SIGTERM faz se SIGKILL
+	
+	/*caso as VMs não terminem dentro de 2 segundos, 
+	enviar o signal SIGKILL*/
 	if (!terminated)
 		kill(vm_pid, SIGKILL);
 
+	/*o servidor deve enviar o SIGUSR1 ao processo cliente responsável pela reserva,
+	para o notificar do sucedido*/
 	if (reservation->client_pid > 0)
 		kill(reservation->client_pid, SIGUSR1);
 
