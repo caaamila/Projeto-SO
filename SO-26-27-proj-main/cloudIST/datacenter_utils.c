@@ -238,7 +238,7 @@ void reservation_destroy(DataCenter *dc, Reservation *reservation) {
 }
 
 /////////////// novo
-void spawn_vm_child(VM *vm, Reservation *reservation, DataCenter *dc) {
+void spawn_vm_child(VM *vm, Reservation *reservation) {
  
 	// coloca se esta parte aqui para o pai nao estar ocupado a fazer a copia
 	// entao a child encarrega-se disso para deixar o pai fazer coisas mais importantes
@@ -287,35 +287,43 @@ void spawn_vm_child(VM *vm, Reservation *reservation, DataCenter *dc) {
 		_exit(EXIT_FAILURE);
 	}
 
-	double cpulimit = 100 * (vm->type->required.cpu * dc->cores_maquina)/
-			((dc->servers->total.cpu * (double)dc->num_servers));
+	//double cpulimit = 100 * (vm->type->required.cpu * dc->cores_maquina)/
+	//		((dc->servers->total.cpu * (double)dc->num_servers));
 
-	if(cpulimit <1.0){
-		cpulimit=1.0;
-	}
+	//if(cpulimit <1.0){
+	//	cpulimit=1.0;
+	//}
 
-	char cpulimit_str[MAX_STRING_SIZE];
-	snprintf(cpulimit_str, sizeof(cpulimit_str), "%d", (int)cpulimit);   // cpulimit -l espera um inteiro
+	//char cpulimit_str[MAX_STRING_SIZE];
+	//snprintf(cpulimit_str, sizeof(cpulimit_str), "%d", (int)cpulimit);   // cpulimit -l espera um inteiro
 
 	pid_t vm_pid = fork();
 	if (vm_pid == 0) {
 		setpgid(0, 0);
-		execlp("cpulimit", "cpulimit", "-q", "-f", "-l", cpulimit_str, "--", abs_exec, (char *)NULL);
+		execl(abs_exec, abs_exec, (char *)NULL);
 		perror("execlp");
 		_exit(EXIT_FAILURE);
 	}
 
 	int status;
-	sleep(reservation->timeout); //espera o tempo maximo da reserva
-	pid_t r = waitpid(vm_pid, &status, WNOHANG); //pergunta se a VM ja terminou sem bloquear WNOHANG
-	if (r == vm_pid)
-		_exit(WIFEXITED(status) ? WEXITSTATUS(status) : EXIT_FAILURE);
-	kill(-vm_pid, SIGTERM); //se nao terminou pede se que termine
-	sleep(2);
-
-	if (waitpid(vm_pid, &status, WNOHANG) != vm_pid){
-		kill(-vm_pid, SIGKILL);
+	unsigned int j=0;
+	while (j < reservation->timeout) {
+		sleep(1);
+		j+=1;
+		pid_t r = waitpid(vm_pid, &status, WNOHANG); //pergunta se a VM ja terminou sem bloquear WNOHANG
+		if (r == vm_pid)_exit(WIFEXITED(status) ? WEXITSTATUS(status) : EXIT_FAILURE);
 	}
+	
+	kill(vm_pid, SIGTERM); //se nao terminou pede se que termine
+	int terminated = 0;
+	for (int i = 0; i < 2 && !terminated; i++) {
+		sleep(1);
+		if (waitpid(vm_pid, &status, WNOHANG) == vm_pid)
+			terminated = 1;
+	}
+
+	if (!terminated)
+		kill(vm_pid, SIGKILL);
 
 	if (reservation->client_pid > 0)
 		kill(reservation->client_pid, SIGUSR1);
@@ -327,7 +335,7 @@ void spawn_vm_child(VM *vm, Reservation *reservation, DataCenter *dc) {
 }
 
 
-int spawn_all_vms( Reservation *res, DataCenter *dc) {
+int spawn_all_vms( Reservation *res) {
 	for (size_t i = 0; i < res->num_vms; i++) {
 		VM *vm = res->vms[i];
 		pid_t pid;
@@ -337,7 +345,7 @@ int spawn_all_vms( Reservation *res, DataCenter *dc) {
 			_exit(EXIT_FAILURE);
  
 		case 0: // child
-			spawn_vm_child(vm, res, dc);
+			spawn_vm_child(vm, res);
 			_exit(EXIT_FAILURE);
  
 		default: // parent
