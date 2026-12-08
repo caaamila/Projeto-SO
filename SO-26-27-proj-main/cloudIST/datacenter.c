@@ -105,6 +105,7 @@ int datacenter_define_VM(DataCenter *dc, VMType *type){
 }
 
 int datacenter_reserve(DataCenter *dc, Reservation *reservation) {
+  datacenter_reap_finished_vms(dc);
   if (!dc->configured) {
     fprintf(stderr, "Data Center needs to be configured!\n");
     return 1;

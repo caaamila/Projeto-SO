@@ -19,6 +19,14 @@ static int  r_fd_resp = -1;
 static char r_req_pipe_path[MAX_PATH_SIZE];
 static char r_resp_pipe_path[MAX_PATH_SIZE];
 
+static void sigusr1_handler(int sig){
+    (void ) sig;
+    static const char msg[]= "AAAIIII AIAIII SOCORRO ELES MATARAM ME AI DOI TANTO\n" ;
+    ssize_t w= write(STDERR_FILENO, msg, sizeof(msg)-1);
+    (void ) w;
+    cloudIst_disconnect();
+    _exit(EXIT_FAILURE);
+}
 
 void pretty_print_cloud_specs(size_t num_servers, size_t ram, size_t disk, double cpus) {
     printf("╔══════════════════════════════════════════╗\n");
@@ -83,6 +91,10 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
     int fd_server = open(server_pipe_path, O_WRONLY);
     if(fd_server==-1) return 1;
     
+    if (signal(SIGUSR1, sigusr1_handler) == SIG_ERR) {
+        exit(EXIT_FAILURE);
+    }
+
 	char opcode=CONNECT;
 	char requestPipe[40] = {0};
     strncpy(requestPipe, req_pipe_path, sizeof(requestPipe) - 1);

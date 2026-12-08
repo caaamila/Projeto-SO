@@ -323,7 +323,6 @@ void spawn_vm_child(VM *vm, Reservation *reservation) {
 		if (waitpid(vm_pid, &status, WNOHANG) == vm_pid)
 			terminated = 1;
 	}
-	
 	/*caso as VMs não terminem dentro de 2 segundos, 
 	enviar o signal SIGKILL*/
 	if (!terminated)
