@@ -237,6 +237,45 @@ void reservation_destroy(DataCenter *dc, Reservation *reservation) {
 	dc->num_reservations--;
 }
 
+typedef struct{
+	pid_t vm_pid;
+	unsigned int timeout;
+	pid_t client_pid;
+} Track_timeout;
+
+void *track_timeout(void *arg){
+	Track_timeout *tracker= arg;
+	pid_t vm_pid= tracker->vm_pid;
+	unsigned int timeout=tracker->timeout;
+	pid_t client_pid= tracker->client_pid;
+	int status;
+	unsigned int j=0;
+	while (j < timeout) {
+		sleep(1); //obrigada a esperar 1 segundo
+		j+=1;
+		pid_t r = waitpid(vm_pid, &status, WNOHANG); //pergunta se a VM ja terminou sem bloquear WNOHANG
+		// se r == vm_pid a VM terminou
+		if (r == vm_pid) return NULL;
+	}
+
+	/*Caso o TIMEOUT seja ultrapassado as VMs devem ser 
+	terminadas enviando o signal SIGTERM*/
+	kill(vm_pid, SIGTERM);
+	int terminated = 0;
+	for (int i = 0; i < 2 && !terminated; i++) {
+		sleep(1);
+		if (waitpid(vm_pid, &status, WNOHANG) == vm_pid)
+			terminated = 1;
+	}
+	/*caso as VMs não terminem dentro de 2 segundos, 
+	enviar o signal SIGKILL*/
+	if (!terminated)
+		kill(vm_pid, SIGKILL);
+
+	if (client_pid > 0)
+		kill(client_pid, SIGUSR1);
+	return NULL;
+}
 /////////////// novo
 void spawn_vm_child(VM *vm, Reservation *reservation) {
  
@@ -296,55 +335,23 @@ void spawn_vm_child(VM *vm, Reservation *reservation) {
 
 	//char cpulimit_str[MAX_STRING_SIZE];
 	//snprintf(cpulimit_str, sizeof(cpulimit_str), "%d", (int)cpulimit);   // cpulimit -l espera um inteiro
-
-	pid_t vm_pid = fork();
-	if (vm_pid == 0) { //executado pelo filho
-		execl(abs_exec, abs_exec, (char *)NULL);
-		perror("execlp");
-		_exit(EXIT_FAILURE);
-	}
-
-	int status;
-	unsigned int j=0;
-	while (j < reservation->timeout) {
-		sleep(1); //obrigada a esperar 1 segundo
-		j+=1;
-		pid_t r = waitpid(vm_pid, &status, WNOHANG); //pergunta se a VM ja terminou sem bloquear WNOHANG
-		// se r == vm_pid a VM terminou
-		if (r == vm_pid)_exit(WIFEXITED(status) ? WEXITSTATUS(status) : EXIT_FAILURE);
-	}
-
-	/*Caso o TIMEOUT seja ultrapassado as VMs devem ser 
-	terminadas enviando o signal SIGTERM*/
-	kill(vm_pid, SIGTERM);
-	int terminated = 0;
-	for (int i = 0; i < 2 && !terminated; i++) {
-		sleep(1);
-		if (waitpid(vm_pid, &status, WNOHANG) == vm_pid)
-			terminated = 1;
-	}
-	/*caso as VMs não terminem dentro de 2 segundos, 
-	enviar o signal SIGKILL*/
-	if (!terminated)
-		kill(vm_pid, SIGKILL);
+	execl(abs_exec, abs_exec, (char *)NULL);
+	perror("execlp");
 
 	/*o servidor deve enviar o SIGUSR1 ao processo cliente responsável pela reserva,
 	para o notificar do sucedido*/
-	if (reservation->client_pid > 0)
-		kill(reservation->client_pid, SIGUSR1);
 
-	_exit(EXIT_FAILURE);
+
 
 	// fprintf(stderr, "VM execution not implemented in base version.\n");
 	// return 0;
 }
 
-
 int spawn_all_vms( Reservation *res) {
 	for (size_t i = 0; i < res->num_vms; i++) {
 		VM *vm = res->vms[i];
-		pid_t pid;
-		switch (pid = fork()) {
+		pid_t vm_pid;
+		switch (vm_pid = fork()) {
 		case -1: // error
 			perror("fork");
 			_exit(EXIT_FAILURE);
@@ -354,8 +361,14 @@ int spawn_all_vms( Reservation *res) {
 			_exit(EXIT_FAILURE);
  
 		default: // parent
-			vm->pid = pid;
+			vm->pid = vm_pid;
 			vm->state = VM_STATE_RUNNING;
+			Track_timeout arg={.vm_pid=vm_pid, .timeout=res->timeout, .client_pid=res->client_pid};
+
+			pthread_t thread_timeout;
+	
+			pthread_create(&thread_timeout, NULL,track_timeout, &arg );
+			pthread_detach(thread_timeout);
 			break;
 		}
 	

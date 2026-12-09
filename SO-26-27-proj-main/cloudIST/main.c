@@ -10,6 +10,7 @@
 #include <sys/types.h>
 #include <string.h>
 #include <pthread.h>
+#include <signal.h>
 
 char global_register_pipe_path[MAX_STRING_SIZE];
 int fd_global;
