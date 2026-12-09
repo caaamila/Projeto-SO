@@ -148,8 +148,8 @@ int cloudIst_connect(char const* req_pipe_path, char const* resp_pipe_path, char
 
     r_fd_req=fd_req;
     r_fd_resp=fd_resp;
-    strncpy(r_req_pipe_path, req_pipe_path, sizeof(req_pipe_path)-1);
-    strncpy(r_resp_pipe_path, resp_pipe_path, sizeof(resp_pipe_path)-1);
+    strncpy(r_req_pipe_path, req_pipe_path, sizeof(r_req_pipe_path));
+    strncpy(r_resp_pipe_path, resp_pipe_path, sizeof(r_resp_pipe_path));
 
     //Print server's specifications to stdout
     pretty_print_cloud_specs(num_servers, ram, disk, cpus);
@@ -257,7 +257,7 @@ int cloudIst_reserve(Reservation reservation) {
     if (w==-1) return 1;
     
     ssize_t r = read_all(r_fd_resp, &result, sizeof(result));
-    if (r==-1) return 1;
+    if (r!=1) return 1;
 
     if(result==0) return 0;
     else return 1;
@@ -284,7 +284,7 @@ int cloudIst_run(char *reservation_id) {
     if (w==-1) return 1;
     
     ssize_t r = read_all(r_fd_resp, &result, sizeof(result));
-    if (r==-1) return 1;
+    if (r!=1) return 1;
 
     if(result==0) return 0;
     else return 1;

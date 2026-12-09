@@ -13,7 +13,7 @@
 
 char global_register_pipe_path[MAX_STRING_SIZE];
 int fd_global;
-size_t ja_reservou=0;
+
 //o scandir faz malloc ent temos q fazer free
 // o sccandir cria as struct dirent 
 // ele lê a diretoria, aloca memória para cada entrada e entrega no fim
@@ -56,12 +56,15 @@ pthread_cond_t podeProd, podeCons;
 size_t N;
 
 void executa_comandos(DataCenter *dc, Task *task) {
-
+		size_t ja_reservou=0;
 		int fd_req= open(task->requestPipe, O_RDONLY);
 		if(fd_req==-1) return ;
 
 		int fd_resp = open(task->responsePipe, O_WRONLY);
-		if(fd_resp==-1) return ;
+		if(fd_resp==-1){
+			close(fd_req);
+			return;		
+		}
 
 		char my_res_id[MAX_STRING_SIZE];
 
