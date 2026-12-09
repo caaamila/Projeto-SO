@@ -262,7 +262,18 @@ void *threadCadaClient(void *arg){
 	return NULL;
 }
 
+static void sig_handler(int sig) {
+
+  if (sig == SIGPIPE) {
+    if (signal(SIGPIPE, sig_handler) == SIG_ERR) {
+      signal(SIGPIPE, SIG_IGN);
+    }
+  }
+
+}
+
 int main(int argc, char **argv){
+	signal(SIGPIPE, sig_handler);
 	DataCenter dc;
 	datacenter_init(&dc);
 

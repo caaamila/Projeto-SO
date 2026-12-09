@@ -331,7 +331,7 @@ VMList *datacenter_list_snapshot(DataCenter *dc, size_t *count){
   return vmlist;
 }
 
-void delete_vm_pending( DataCenter *dc, const char *id){
+void delete_vm_pending( DataCenter *dc, const char *id, unsigned int client_id){
  
   pthread_rwlock_rdlock(&dc->types_lock);
   for (size_t i = 0; i < dc->num_servers; i++)
@@ -340,7 +340,7 @@ void delete_vm_pending( DataCenter *dc, const char *id){
 
   for(size_t i=0; i<dc->num_reservations; i++){
     Reservation *res=&dc->reservations[i];
-    if(strcmp(res->id, id)==0){
+    if(strcmp(res->id, id)==0 && res->client_id==client_id){
       if((res->state)==RES_STATE_PENDING){
         reservation_destroy(dc, res);
         break;

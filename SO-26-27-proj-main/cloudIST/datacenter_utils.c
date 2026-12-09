@@ -250,12 +250,17 @@ void *track_timeout(void *arg){
 	pid_t client_pid= tracker->client_pid;
 	int status;
 	unsigned int j=0;
+	siginfo_t struct_siginfo;
+
 	while (j < timeout) {
 		sleep(1); //obrigada a esperar 1 segundo
 		j+=1;
-		pid_t r = waitpid(vm_pid, &status, WNOHANG); //pergunta se a VM ja terminou sem bloquear WNOHANG
-		// se r == vm_pid a VM terminou
-		if (r == vm_pid) return NULL;
+		memset(&struct_siginfo, 0, sizeof(struct_siginfo));
+
+		int r = waitid(P_PID, (id_t)vm_pid, &struct_siginfo, WEXITED | WNOHANG | WNOWAIT);
+
+		// -1: o reaper já a recolheu; si_pid == vm_pid: já terminou
+    	if (r == -1 || struct_siginfo.si_pid == vm_pid) return NULL;
 	}
 
 	/*Caso o TIMEOUT seja ultrapassado as VMs devem ser 
@@ -264,7 +269,7 @@ void *track_timeout(void *arg){
 	int terminated = 0;
 	for (int i = 0; i < 2 && !terminated; i++) {
 		sleep(1);
-		if (waitpid(vm_pid, &status, WNOHANG) == vm_pid)
+		if (struct_siginfo.si_pid == vm_pid)
 			terminated = 1;
 	}
 	/*caso as VMs não terminem dentro de 2 segundos, 
