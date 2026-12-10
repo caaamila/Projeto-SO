@@ -360,10 +360,7 @@ int main(int argc, char **argv){
 		read(fd,task.responsePipe,sizeof(task.responsePipe));
 		read(fd,&task.client_id,sizeof(task.client_id));
 		read(fd,&task.client_pid,sizeof(task.client_pid));
-fprintf(stderr, "C [%d] Estabelecer ligação\n", task.client_id);
-
 		enviar(task);
-fprintf(stderr, "C [%d] ligação estabelecida\n", task.client_id);
 
 	}
 

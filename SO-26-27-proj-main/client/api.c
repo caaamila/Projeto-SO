@@ -21,7 +21,7 @@ static char r_resp_pipe_path[MAX_PATH_SIZE];
 
 static void sigusr1_handler(int sig){
     (void ) sig;
-    static const char msg[]= "AAAIIII AIAIII SOCORRO ELES MATARAM ME AI DOI TANTO\n" ;
+    static const char msg[]= "Erro: a reserva excedeu o tempo máximo e as VMs foram terminadas pelo servidor.\n" ;
     ssize_t w= write(STDERR_FILENO, msg, sizeof(msg)-1);
     (void ) w;
     cloudIst_disconnect();
