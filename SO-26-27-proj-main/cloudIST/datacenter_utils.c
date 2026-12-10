@@ -249,9 +249,9 @@ void *track_timeout(void *arg){
 	pid_t vm_pid= tracker->vm_pid;
 	unsigned int timeout=tracker->timeout;
 	pid_t client_pid= tracker->client_pid;
+	free(tracker);
 	int status;
 	unsigned int j=0;
-	siginfo_t struct_siginfo;
 
 	while (j < timeout) {
 		sleep(1);
@@ -268,7 +268,8 @@ void *track_timeout(void *arg){
 	int terminated = 0;
 	for (int i = 0; i < 2 && !terminated; i++) {
 		sleep(1);
-		if (struct_siginfo.si_pid == vm_pid)
+		pid_t r = waitpid(vm_pid, &status, WNOHANG);
+		if (r == vm_pid || (r == -1 && errno == ECHILD))
 			terminated = 1;
 	}
 	/*caso as VMs não terminem dentro de 2 segundos, 
@@ -367,12 +368,18 @@ int spawn_all_vms( Reservation *res) {
 		default: // parent
 			vm->pid = vm_pid;
 			vm->state = VM_STATE_RUNNING;
-			Track_timeout arg={.vm_pid=vm_pid, .timeout=res->timeout, .client_pid=res->client_pid};
+			Track_timeout *arg = malloc(sizeof *arg);
+			if (arg != NULL) {
+				arg->vm_pid = vm_pid;
+				arg->timeout = res->timeout;
+				arg->client_pid = res->client_pid;
 
-			pthread_t thread_timeout;
-	
-			pthread_create(&thread_timeout, NULL,track_timeout, &arg );
-			pthread_detach(thread_timeout);
+				pthread_t thread_timeout;
+				if (pthread_create(&thread_timeout, NULL, track_timeout, arg) != 0)
+					free(arg);
+				else
+					pthread_detach(thread_timeout);
+			}
 			break;
 		}
 	

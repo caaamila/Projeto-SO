@@ -215,7 +215,7 @@ void executa_comandos(DataCenter *dc, Task *task) {
 
 		}
 		if(ja_reservou==1){
-			delete_vm_pending( dc, my_res_id);
+			delete_vm_pending( dc, my_res_id, task->client_id);
 		}
 		close(fd_req);
 		close(fd_resp);

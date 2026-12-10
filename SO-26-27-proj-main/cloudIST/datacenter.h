@@ -180,6 +180,6 @@ void datacenter_wait(DataCenter *dc, unsigned int delay_ms);
 void datacenter_reap_finished_vms(DataCenter *dc);
 
 VMList *datacenter_list_snapshot(DataCenter *dc, size_t *count);
-void delete_vm_pending( DataCenter *dc, const char *id);
+void delete_vm_pending(DataCenter *dc, const char *id, unsigned int client_id);
 
 #endif // DATACENTER__H
