@@ -8,6 +8,7 @@
 #include <sys/resource.h>
 #include <sys/stat.h> 
 #include <sys/types.h>
+#include <errno.h>
 
 VMType *VMType_exists(DataCenter *dc, const char* type_id){
 	for(size_t i = 0; i < dc->num_vm_types; i++){
@@ -253,14 +254,12 @@ void *track_timeout(void *arg){
 	siginfo_t struct_siginfo;
 
 	while (j < timeout) {
-		sleep(1); // obriga a esperar 1 segundo
+		sleep(1);
 		j += 1;
+		pid_t r = waitpid(vm_pid, &status, WNOHANG);
 
-		pid_t r = waitpid(vm_pid, &status, WNOHANG); // pergunta se a VM já terminou, sem bloquear
-
-		if (r == vm_pid) return NULL;  // a VM terminou (e foi recolhida agora)
-		if (r == -1)     return NULL;  // erro: já foi recolhida por outro (ECHILD)
-		// r == 0: ainda está a correr, continua a esperar
+		if (r == vm_pid) return NULL;               
+		if (r == -1 && errno == ECHILD) return NULL;   
 	}
 
 	/*Caso o TIMEOUT seja ultrapassado as VMs devem ser 
@@ -425,7 +424,8 @@ void datacenter_reap_finished_vms(DataCenter *dc) {
 			if (vm->state != VM_STATE_RUNNING)
 				continue;
 			int status;
-			if (waitpid(vm->pid, &status, WNOHANG) > 0) { // WNOHANG verifica se um filho terminou, se >0 significa q o filho terminou e vai ser recolhido (reaped)
+			pid_t w = waitpid(vm->pid, &status, WNOHANG);
+			if (w > 0 || (w == -1 && errno == ECHILD)) { 
 				vm->state = VM_STATE_TERMINATED;
 				if (nfinished < sizeof(finished) / sizeof(finished[0]))
 					finished[nfinished++] = vm;
