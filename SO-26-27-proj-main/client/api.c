@@ -228,7 +228,7 @@ int cloudIst_reserve(Reservation reservation) {
 
     char opcode=RESERVE;
     char result;
-
+ 
     char buffer[sizeof(opcode)+sizeof(reservation.id)+sizeof(reservation.timeout)+sizeof(reservation.items_count)+reservation.items_count*
     (sizeof(reservation.items[0].vm_type_id)+sizeof(reservation.items[0].amount)+sizeof(reservation.items[0].server_id))];
 

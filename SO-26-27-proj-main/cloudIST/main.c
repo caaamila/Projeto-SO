@@ -57,6 +57,7 @@ pthread_cond_t podeProd, podeCons;
 size_t N;
 
 void executa_comandos(DataCenter *dc, Task *task) {
+		//flag para dizer se ja reservou pq so se pode fazer uma reserva por sessão
 		size_t ja_reservou=0;
 		int fd_req= open(task->requestPipe, O_RDONLY);
 		if(fd_req==-1) return ;
@@ -151,6 +152,7 @@ void executa_comandos(DataCenter *dc, Task *task) {
 				reservation.client_id=task->client_id;
 				reservation.client_pid = task->client_pid;
 
+				// impede que seja feita mais que uma reserva por sessão de client
 				if(ja_reservou==0 && datacenter_reserve(dc, &reservation)==0){
 					result=0;
 					ja_reservou=1;
@@ -181,7 +183,7 @@ void executa_comandos(DataCenter *dc, Task *task) {
 
 			/*LIST*/
 			case 6: {
-				/*n vou ler nada pq o opcode é lido la em cima
+				/*n se lê nada pq o opcode é lido la em cima
 				e entao nao ha mais nada a ler do pedido do cliente*/
 				size_t num_vms=0;
 				VMList *vmlist= datacenter_list_snapshot(dc, &num_vms);
@@ -236,17 +238,16 @@ void enviar(Task task){
 /*consumidores trabalhadores - tira pedidos do buffer*/
 Task receber(void){
 	/* a thread ou fica a espera ou executa uma tarefa*/
-		pthread_mutex_lock(&mutex);
-
-			while(taskCount==0){
-				pthread_cond_wait(&podeCons, &mutex);
-			}
-			Task task = taskQueue[constptr];
-			constptr=(constptr+1)%N;
-			taskCount--;
-		pthread_cond_signal(&podeProd);
-		pthread_mutex_unlock(&mutex);
-		return task;
+	pthread_mutex_lock(&mutex);
+		while(taskCount==0){
+			pthread_cond_wait(&podeCons, &mutex);
+		}
+		Task task = taskQueue[constptr];
+		constptr=(constptr+1)%N;
+		taskCount--;
+	pthread_cond_signal(&podeProd);
+	pthread_mutex_unlock(&mutex);
+	return task;
 }
 
 void *threadCadaClient(void *arg){
@@ -327,13 +328,13 @@ int main(int argc, char **argv){
 	dc.cores_maquina=cores;
 
 	unlink(register_pipe_path);
-	/* fazer o FIFO (averiguar se a permissao está bem) */
+	/* fazer o FIFO (permissao 0666 para qualquer utilizador poder ler/escrever no pipe) */
 	if( mkfifo(register_pipe_path,  0666) ==-1){
 		if(errno !=EEXIST){
 			printf("Could not create FIFO file\n"); // se o FIFO ja existir da -1
 			return 1;
 		}
-	}	
+	}
 
 	pthread_t thread[max_clients];
 	pthread_mutex_init(&mutex, NULL);

@@ -290,9 +290,11 @@ int datacenter_list(DataCenter *dc) {
   return 0;
 } 
 
-/* para trancar os valores a usar no LIST em segurança por causa das threads*/
+/* faz uma cópia das VMs com os locks trancados,
+ para depois a podermos enviar ao cliente sem bloquear o resto do servidor*/
 VMList *datacenter_list_snapshot(DataCenter *dc, size_t *count){
   *count=0;
+  // o datacenter_reap_finished_vms vai ser quem descobre quais vms estao a correr atualmente
   datacenter_reap_finished_vms(dc);
 
   pthread_rwlock_rdlock(&dc->types_lock);
@@ -307,7 +309,13 @@ VMList *datacenter_list_snapshot(DataCenter *dc, size_t *count){
   }
 
   size_t total=total_hosted_vms_em_todos_servers;
-  VMList *vmlist = calloc(total > 0 ? total : 1, sizeof(VMList));
+  size_t num_elementos;
+  if (total > 0) {
+      num_elementos = total;
+  } else {
+      num_elementos = 1;
+  }
+  VMList *vmlist = calloc(num_elementos, sizeof(VMList)); //calloc devolve o ponteiro para o inicio do vmlist ou NULL se correr mal
   if(vmlist!=NULL){
     size_t n=0;
     for(size_t i=0; i<dc->num_servers; i++){
